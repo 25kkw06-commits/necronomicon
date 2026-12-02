@@ -37,17 +37,20 @@ export interface CallGraph {
 // ---------------------------------------------------------------------------
 
 /**
- * Returns true when the paragraph body explicitly terminates execution
- * (last reachable statement is STOP RUN or GOBACK), meaning no fall-through
- * to the next paragraph.
- *
- * This is a conservative check: we look at the last statement only.
- * If the paragraph is empty, it falls through.
+ * True when every path through `body` hits STOP RUN / GOBACK, so control can
+ * never fall through to the next paragraph. Covers a STOP RUN in the middle of
+ * a paragraph, an IF whose both branches stop, and an EVALUATE with WHEN OTHER
+ * whose every branch stops.
  */
 function endsWithTerminator(body: Stmt[]): boolean {
-  if (body.length === 0) return false;
-  const last = body[body.length - 1]!;
-  return last.kind === "Stop" || last.kind === "GoBack";
+  return body.some((s) => {
+    if (s.kind === "Stop" || s.kind === "GoBack") return true;
+    if (s.kind === "If") return endsWithTerminator(s.then) && endsWithTerminator(s.else);
+    if (s.kind === "Evaluate") {
+      return s.whens.some((w) => w.match === "OTHER") && s.whens.every((w) => endsWithTerminator(w.body));
+    }
+    return false;
+  });
 }
 
 /**

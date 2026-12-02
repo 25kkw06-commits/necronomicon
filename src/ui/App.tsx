@@ -5,6 +5,7 @@ import { FlowGraph } from "./FlowGraph.tsx";
 import { DataTable } from "./DataTable.tsx";
 import { RunPanel } from "./RunPanel.tsx";
 import { highlightJs } from "./highlight.ts";
+import type { Step } from "../core/explain.ts";
 import "./theme.css";
 
 const TABS = [
@@ -15,6 +16,26 @@ const TABS = [
   { id: "run", label: "Run" },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
+
+const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function StepList({ steps }: { steps: Step[] }) {
+  return (
+    <ol className="steps">
+      {steps.map((s, i) => (
+        <li key={i}>
+          {s.text}
+          {s.branches?.map((b, j) => (
+            <div key={j} className="branch">
+              {b.label && <span className="branch-label">{b.label}</span>}
+              {b.steps.length > 0 ? <StepList steps={b.steps} /> : <p className="quiet">nothing happens</p>}
+            </div>
+          ))}
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 function useDebounced<T>(value: T, ms: number): T {
   const [v, setV] = useState(value);
@@ -31,7 +52,9 @@ export function App() {
   const [tab, setTab] = useState<TabId>("explain");
   const [copied, setCopied] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const textRef = useRef<HTMLTextAreaElement>(null);
   const gutterRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -70,16 +93,34 @@ export function App() {
     setTab("explain");
     requestAnimationFrame(() => {
       const el = document.getElementById(`para-${name}`);
-      el?.scrollIntoView({ behavior: "smooth", block: "start" });
+      el?.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" });
       el?.focus({ preventScroll: true });
     });
   };
 
   const copyJs = async () => {
-    await navigator.clipboard.writeText(a.js);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1600);
+    try {
+      await navigator.clipboard.writeText(a.js);
+      setCopied(true);
+      setCopyFailed(false);
+      window.setTimeout(() => setCopied(false), 1600);
+    } catch {
+      setCopyFailed(true);
+    }
   };
+
+  /** Put the caret on a source line and scroll it into view. */
+  const goToLine = (line: number) => {
+    const ta = textRef.current;
+    if (!ta) return;
+    const lines = source.split("\n");
+    const start = lines.slice(0, Math.max(0, line - 1)).reduce((n, l) => n + l.length + 1, 0);
+    ta.focus();
+    ta.setSelectionRange(start, start + (lines[line - 1]?.length ?? 0));
+    ta.scrollTop = Math.max(0, (line - 4) * 20);
+  };
+
+  const activeSample = SAMPLES.find((x) => x.id === sampleId);
 
   return (
     <div className="shell">
@@ -99,12 +140,15 @@ export function App() {
                 className="card"
                 aria-pressed={sampleId === s.id}
                 onClick={() => pickSample(s.id)}
-                title={s.description}
               >
                 <span className="card-title">{s.title}</span>
               </button>
             ))}
           </div>
+
+          <p className="sample-note" aria-live="polite">
+            {activeSample ? activeSample.description : "Your own program. Pick a sample card to load an example instead."}
+          </p>
 
           <div
             className={`editor${dragging ? " dragging" : ""}`}
@@ -130,6 +174,7 @@ export function App() {
                 COBOL source code
               </label>
               <textarea
+                ref={textRef}
                 id="source"
                 value={source}
                 spellCheck={false}
@@ -205,7 +250,10 @@ export function App() {
                   <ul className="diagnostics">
                     {a.program.diagnostics.map((d, i) => (
                       <li key={i} className={d.level}>
-                        <span className="line">Line {d.line}</span> {d.message}
+                        <button className="line" onClick={() => goToLine(d.line)}>
+                          Line {d.line}
+                        </button>{" "}
+                        {d.message}
                       </li>
                     ))}
                   </ul>
@@ -223,11 +271,7 @@ export function App() {
                       {p.name === a.graph.entry && <span className="tag entry">starts here</span>}
                     </h3>
                     <p className="para-summary">{p.summary}</p>
-                    <ol>
-                      {p.statements.map((s, i) => (
-                        <li key={i}>{s}</li>
-                      ))}
-                    </ol>
+                    <StepList steps={p.steps} />
                   </section>
                 ))}
               </article>
@@ -244,6 +288,7 @@ export function App() {
                   <button onClick={copyJs} disabled={!a.js}>
                     {copied ? "Copied" : "Copy code"}
                   </button>
+                  {copyFailed && <p className="error-inline">Your browser blocked copying. Select the code and copy it by hand.</p>}
                 </div>
                 <pre>
                   <code dangerouslySetInnerHTML={{ __html: highlightJs(a.js) }} />

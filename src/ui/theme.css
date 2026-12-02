@@ -5,7 +5,7 @@
   --night: #1d1828;
   --crypt: #262033;
   --stone: #3b3350;
-  --stone-hi: #5a4f74;
+  --stone-hi: #8d80b0;
   --bone: #ece3cf;
   --bone-dim: #b9ae98;
   --lantern: #f0a43a;
@@ -191,6 +191,11 @@ button:disabled {
 .card:hover {
   transform: translateY(-2px);
 }
+/* clip-path would cut an outside outline, so the focus ring is drawn inside the card */
+.card:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 3px var(--ink), inset 0 0 0 6px var(--lantern);
+}
 .card[aria-pressed="true"] {
   background-color: var(--lantern);
 }
@@ -204,6 +209,14 @@ button:disabled {
   margin-top: -6px;
   background: var(--ink);
   border-radius: 1px;
+}
+
+.sample-note {
+  margin: 0 0 0.75rem;
+  color: var(--bone-dim);
+  font-size: var(--step--1);
+  line-height: 1.5;
+  min-height: 3em;
 }
 
 /* ---------- editor ---------- */
@@ -226,7 +239,7 @@ button:disabled {
 .gutter {
   overflow: hidden;
   padding: 10px 8px 10px 10px;
-  color: #7d7192;
+  color: #a093b8;
   text-align: right;
   user-select: none;
   border-right: 1px solid var(--stone);
@@ -243,10 +256,10 @@ button:disabled {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  --ch: 7.8px;
+  /* 1ch = one character of the editor font, so the guides sit exactly on columns 7 and 72 */
   background:
-    linear-gradient(90deg, transparent calc(12px + 6 * var(--ch)), rgba(165, 138, 208, 0.18) 0 calc(12px + 7 * var(--ch)), transparent 0),
-    linear-gradient(90deg, transparent calc(12px + 72 * var(--ch)), rgba(224, 116, 92, 0.35) 0 calc(13px + 72 * var(--ch)), transparent 0);
+    linear-gradient(90deg, transparent calc(12px + 6ch), rgba(165, 138, 208, 0.18) 0 calc(12px + 7ch), transparent 0),
+    linear-gradient(90deg, transparent calc(12px + 72ch), rgba(224, 116, 92, 0.45) 0 calc(13px + 72ch), transparent 0);
 }
 .code-area textarea {
   position: relative;
@@ -270,6 +283,7 @@ button:disabled {
 }
 .editor-foot {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 1rem;
@@ -378,8 +392,13 @@ button:disabled {
 .diagnostics .line {
   font-family: var(--f-mono);
   font-size: var(--step--1);
-  color: var(--bone-dim);
+  color: var(--lantern);
+  background: none;
+  border: none;
+  padding: 0;
   margin-right: 0.4rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .para {
   padding: 1rem 0 0.25rem;
@@ -417,12 +436,31 @@ button:disabled {
   margin: 0 0 0.4rem;
   color: var(--bone-dim);
 }
-.para ol {
+.steps {
   margin: 0 0 0.75rem;
   padding-left: 1.4rem;
 }
-.para li + li {
-  margin-top: 0.15rem;
+.steps li + li {
+  margin-top: 0.2rem;
+}
+.steps .steps {
+  margin: 0.15rem 0 0.35rem;
+  list-style: lower-alpha;
+}
+.branch {
+  margin: 0.25rem 0 0 0.15rem;
+  padding-left: 0.85rem;
+  border-left: 1px dotted var(--stone-hi);
+}
+.branch-label {
+  display: block;
+  font-style: italic;
+  color: var(--bone-dim);
+  font-size: var(--step--1);
+}
+.branch .quiet {
+  margin: 0;
+  font-size: var(--step--1);
 }
 
 /* ---------- flow graph ---------- */
@@ -458,7 +496,7 @@ button:disabled {
 }
 .stone path {
   fill: #4a4160;
-  stroke: #6d6188;
+  stroke: #9a8dbd;
   stroke-width: 1.5;
   transition: fill 120ms ease;
 }
@@ -682,6 +720,40 @@ table.data {
   cursor: pointer;
   color: var(--bone-dim);
   margin-bottom: 0.5rem;
+}
+
+.quiet-button {
+  background: none;
+  border: 1px solid var(--stone-hi);
+  border-radius: 4px;
+  padding: 0.55rem 0.9rem;
+  color: var(--bone);
+}
+.quiet-button:hover {
+  border-color: var(--lantern);
+}
+.error-inline {
+  margin: 0;
+  color: var(--blood);
+  font-size: var(--step--1);
+}
+.autopsy {
+  margin-top: 1.75rem;
+  max-width: 66ch;
+}
+.autopsy h3 {
+  font-size: var(--step-1);
+  font-weight: 600;
+  margin: 0 0 0.4rem;
+}
+.autopsy p {
+  margin: 0 0 0.75rem;
+  color: var(--bone-dim);
+}
+.drift td.naive {
+  color: var(--blood);
+  text-decoration: line-through;
+  text-decoration-color: rgba(224, 116, 92, 0.6);
 }
 
 /* ---------- colophon ---------- */

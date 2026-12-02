@@ -35,12 +35,14 @@ function layout(graph: CallGraph) {
     (rows[d] ??= []).push(n);
   }
   const widest = Math.max(1, ...rows.map((r) => r?.length ?? 0));
-  const width = PAD * 2 + widest * W + (widest - 1) * GAP_X;
+  const body = PAD * 2 + widest * W + (widest - 1) * GAP_X;
+  // Extra room on the right for loop / back edges, which curve around the stones.
+  const width = body + 72;
   const pos = new Map<string, { x: number; y: number }>();
   rows.forEach((row, r) => {
     if (!row) return;
     const rowWidth = row.length * W + (row.length - 1) * GAP_X;
-    const start = (width - rowWidth) / 2;
+    const start = (body - rowWidth) / 2;
     row.forEach((n, i) => pos.set(n, { x: start + i * (W + GAP_X), y: PAD + r * (H + GAP_Y) }));
   });
   const height = PAD * 2 + rows.length * H + Math.max(0, rows.length - 1) * GAP_Y;
