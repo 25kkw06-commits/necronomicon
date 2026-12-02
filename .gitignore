@@ -3,3 +3,6 @@ dist/
 .failing.txt
 .review/
 .impeccable/
+
+.vercel
+.env*
