@@ -22,4 +22,4 @@ Kiroween 2026 — **Resurrection** ("bring your favorite dead technology back to
 - Runs 100% in the browser. No backend, no API keys, no data leaves the page (legacy code is often confidential).
 - Deterministic: same input gives the same output. No LLM in the core path.
 - Honest scope: supports a clearly documented COBOL subset; unsupported statements are shown as "still entombed" warnings, never silently dropped.
-- Spooky but readable: haunted grimoire theme, but text contrast meets WCAG AA and every animation respects `prefers-reduced-motion`.
+- Spooky but readable: an abandoned mainframe machine room, but text contrast meets WCAG AA and every animation respects `prefers-reduced-motion`.

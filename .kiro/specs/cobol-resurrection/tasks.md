@@ -37,7 +37,7 @@
   - _Requirements: 1.4_
 
 - [x] 8. UI
-  - [x] 8.1 Layout: Tomb (editor + file drop + samples) | Grimoire tabs.
+  - [x] 8.1 Layout: Source (samples, editor, file drop) | analysis tabs.
   - [x] 8.2 FlowGraph SVG with layered layout, click-to-scroll, dead-code styling.
   - [x] 8.3 DataTable, Resurrected JS with copy button, RunPanel with typewriter output.
   - [x] 8.4 Haunted theme, reduced-motion, focus styles, AA contrast.

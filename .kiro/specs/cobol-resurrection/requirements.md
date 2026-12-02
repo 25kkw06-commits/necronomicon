@@ -37,7 +37,7 @@ Necronomicon turns a COBOL program into an explained, visualized and runnable ar
 2. The user SHALL be able to copy the generated code.
 
 ## Requirement 7 — Run
-1. WHEN the user clicks "Raise the dead" THEN the interpreter SHALL execute the AST and show DISPLAY output line by line with a typewriter effect.
+1. WHEN the user opens the Run tab (or clicks "Run again") THEN the interpreter SHALL execute the AST and print DISPLAY output line by line, and SHALL also run the program with plain floating-point numbers and list every field and printed line that differs.
 2. The interpreter SHALL stop after 100,000 steps and report "the spirit is trapped in an infinite loop".
 3. The interpreter SHALL apply COBOL numeric semantics: assignments to `PIC 9(n)V9(m)` truncate (not round) to n integer and m decimal digits; unsigned fields drop the sign.
 
@@ -48,6 +48,6 @@ Necronomicon turns a COBOL program into an explained, visualized and runnable ar
 4. For any generated arithmetic COMPUTE expression, the interpreter result SHALL equal the transpiled-JS-semantics evaluator result.
 
 ## Requirement 9 — Theme and accessibility
-1. The UI SHALL use a haunted grimoire theme (parchment on near-black, candle-flicker accents) while keeping body text at WCAG AA contrast.
+1. The UI SHALL use a mainframe machine-room theme (punched cards, green-bar paper, tombstones for paragraphs) while keeping body text at WCAG AA contrast.
 2. All animations SHALL be disabled under `prefers-reduced-motion: reduce`.
 3. All controls SHALL be keyboard reachable with visible focus.
