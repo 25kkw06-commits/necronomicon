@@ -642,4 +642,115 @@ describe("Round-trip control-flow statements", () => {
     expect(stmt.varying?.name).toBe("WS-I");
     expect(stmt.varying?.from).toEqual({ kind: "Num", value: 1 });
   });
+
+  it("round-trips EVALUATE with numeric subject followed by nested inline PERFORM UNTIL with NOT/AND/OR", () => {
+    const prog: Program = {
+      id: "TESTPROG",
+      data: [],
+      paragraphs: [
+        { name: "LOOP-PARA", body: [], line: 0 },
+        {
+          name: "MAIN-PARA",
+          body: [
+            {
+              kind: "Evaluate",
+              subject: { kind: "Num", value: 0 },
+              whens: [{ match: { kind: "Num", value: 0 }, body: [] }],
+              line: 0,
+            },
+            {
+              kind: "Perform",
+              until: {
+                kind: "Or",
+                left: {
+                  kind: "And",
+                  left: { kind: "Cmp", op: "=", left: { kind: "Num", value: 0 }, right: { kind: "Ref", name: "WS-A" } },
+                  right: {
+                    kind: "Not",
+                    inner: {
+                      kind: "Or",
+                      left: {
+                        kind: "Or",
+                        left: { kind: "Cmp", op: "=", left: { kind: "Ref", name: "WS-A" }, right: { kind: "Ref", name: "WS-A" } },
+                        right: { kind: "Cmp", op: "=", left: { kind: "Num", value: 0 }, right: { kind: "Ref", name: "WS-A" } },
+                      },
+                      right: { kind: "Cmp", op: "=", left: { kind: "Ref", name: "WS-A" }, right: { kind: "Ref", name: "WS-A" } },
+                    },
+                  },
+                },
+                right: {
+                  kind: "Not",
+                  inner: { kind: "Cmp", op: "=", left: { kind: "Num", value: 0 }, right: { kind: "Ref", name: "WS-A" } },
+                },
+              },
+              body: [
+                {
+                  kind: "Perform",
+                  until: {
+                    kind: "Not",
+                    inner: {
+                      kind: "Not",
+                      inner: {
+                        kind: "And",
+                        left: { kind: "Cmp", op: "=", left: { kind: "Num", value: 0 }, right: { kind: "Ref", name: "WS-A" } },
+                        right: {
+                          kind: "Not",
+                          inner: {
+                            kind: "Or",
+                            left: { kind: "Cmp", op: "=", left: { kind: "Num", value: 0 }, right: { kind: "Ref", name: "WS-A" } },
+                            right: { kind: "Cmp", op: "=", left: { kind: "Ref", name: "WS-A" }, right: { kind: "Num", value: 0 } },
+                          },
+                        },
+                      },
+                    },
+                  },
+                  body: [{ kind: "Perform", target: "MAIN-PARA", line: 0 }],
+                  line: 0,
+                },
+              ],
+              line: 0,
+            },
+          ],
+          line: 0,
+        },
+      ],
+      diagnostics: [],
+    };
+    const src = print(prog);
+    const prog1 = parse(tokenise(src, { format: "free" }));
+    const prog2 = parse(tokenise(print(prog1), { format: "free" }));
+    expect(prog1.diagnostics).toEqual([]);
+    expect(stripLines(prog1.paragraphs)).toEqual(stripLines(prog.paragraphs));
+    expect(stripLines(prog2.paragraphs)).toEqual(stripLines(prog1.paragraphs));
+  });
+
+  it("round-trips IF/END-IF followed by another statement", () => {
+    const prog: Program = {
+      id: "TEST",
+      data: [],
+      paragraphs: [
+        {
+          name: "MAIN-PARA",
+          body: [
+            {
+              kind: "If",
+              cond: { kind: "Cmp", op: "=", left: { kind: "Num", value: 1 }, right: { kind: "Num", value: 1 } },
+              then: [{ kind: "Display", items: [{ kind: "Str", value: "OK" }], line: 0 }],
+              else: [],
+              line: 0,
+            },
+            { kind: "Display", items: [{ kind: "Str", value: "NEXT" }], line: 0 },
+            { kind: "Stop", line: 0 },
+          ],
+          line: 0,
+        },
+      ],
+      diagnostics: [],
+    };
+    const prog1 = parse(tokenise(print(prog), { format: "free" }));
+    const prog2 = parse(tokenise(print(prog1), { format: "free" }));
+    expect(prog1.diagnostics).toEqual([]);
+    expect(stripLines(prog1.paragraphs)).toEqual(stripLines(prog.paragraphs));
+    expect(stripLines(prog2.paragraphs)).toEqual(stripLines(prog1.paragraphs));
+  });
 });

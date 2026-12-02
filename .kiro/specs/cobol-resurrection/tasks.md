@@ -25,13 +25,13 @@
   - [x] 5.2 Property test 8.4 (COMPUTE vs evaluator).
   - _Requirements: 7.1-7.3, 8.4_
 
-- [ ] 6. Analysis
-  - [ ] 6.1 `callgraph.ts` + unreachable detection.
-  - [ ] 6.2 `explain.ts` sentences + program summary.
-  - [ ] 6.3 `transpile.ts` JS generator with `pic()` helper.
+- [x] 6. Analysis
+  - [x] 6.1 `callgraph.ts` + unreachable detection.
+  - [x] 6.2 `explain.ts` sentences + program summary.
+  - [x] 6.3 `transpile.ts` JS generator with `pic()` helper.
   - _Requirements: 3, 4.1-4.2, 6_
 
-- [ ] 7. Sample programs
+- [x] 7. Sample programs
   - payroll (PIC truncation visible), compound interest (PERFORM VARYING), inventory (EVALUATE + OCCURS), fizzbuzz (dead paragraph included on purpose).
   - Each sample must parse with zero errors and run to STOP RUN.
   - _Requirements: 1.4_

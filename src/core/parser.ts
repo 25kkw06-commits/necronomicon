@@ -378,6 +378,16 @@ class Parser {
       const tok = this.cur.advance();
       return parseFloat(tok.value);
     }
+    if (this.cur.peekKind() === "MINUS" && this.cur.lookAhead(1).kind === "NUMBER") {
+      this.cur.advance();
+      const tok = this.cur.advance();
+      return -parseFloat(tok.value);
+    }
+    if (this.cur.peekKind() === "PLUS" && this.cur.lookAhead(1).kind === "NUMBER") {
+      this.cur.advance();
+      const tok = this.cur.advance();
+      return parseFloat(tok.value);
+    }
     if (this.cur.peekKind() === "STRING") {
       return this.cur.advance().value;
     }
@@ -482,11 +492,12 @@ class Parser {
       ) {
         break;
       }
+      const posBefore = this.cur.save();
       const stmt = this.parseStatement();
       if (stmt) {
         body.push(stmt);
-      } else if (this.cur.peekKind() !== "EOF") {
-        // Skip period or unexpected token to prevent infinite loop
+      } else if (this.cur.save() === posBefore && this.cur.peekKind() !== "EOF") {
+        // Skip unexpected token only if parseStatement did not already advance
         this.cur.advance();
       }
     }
@@ -782,10 +793,8 @@ class Parser {
       els.push(...elseStmts);
     }
 
-    if (!this.cur.eat("END-IF")) {
-      // Period-terminated IF
-      this.cur.eatKind("PERIOD");
-    }
+    this.cur.eat("END-IF");
+    this.cur.eatKind("PERIOD");
 
     return { kind: "If", cond, then, else: els, line };
   }
@@ -824,9 +833,8 @@ class Parser {
       whens.push({ match, body });
     }
 
-    if (!this.cur.eat("END-EVALUATE")) {
-      this.cur.eatKind("PERIOD");
-    }
+    this.cur.eat("END-EVALUATE");
+    this.cur.eatKind("PERIOD");
 
     return { kind: "Evaluate", subject, whens, line };
   }
@@ -909,19 +917,10 @@ class Parser {
 
     const { until, varying } = this.parsePerformClauses();
 
-    // If there are UNTIL/VARYING clauses, check whether this is out-of-line
-    // (terminated by `.`) or inline (body follows, terminated by END-PERFORM).
-    // Out-of-line: next token is PERIOD — no body, no END-PERFORM.
+    // Named-target PERFORM (with or without UNTIL/VARYING) is always out-of-line.
     if (until || varying) {
-      if (this.cur.peekKind() === "PERIOD") {
-        this.cur.eatKind("PERIOD");
-        return { kind: "Perform", target, until, varying, line };
-      }
-      // Inline: parse body up to END-PERFORM
-      const body = this.cur.isWord("END-PERFORM") ? [] : this.parseStmtList(["END-PERFORM"]);
-      this.cur.eat("END-PERFORM");
       this.cur.eatKind("PERIOD");
-      return { kind: "Perform", target, until, varying, body, line };
+      return { kind: "Perform", target, until, varying, line };
     }
 
     this.cur.eatKind("PERIOD");
@@ -1048,10 +1047,15 @@ class Parser {
       ) {
         break;
       }
+      const posBefore = this.cur.save();
       const stmt = this.parseStatement();
       if (stmt) {
         stmts.push(stmt);
-      } else if (this.cur.peekKind() !== "EOF" && !this.cur.isAnyWord(...stopWords)) {
+      } else if (
+        this.cur.save() === posBefore &&
+        this.cur.peekKind() !== "EOF" &&
+        !this.cur.isAnyWord(...stopWords)
+      ) {
         this.cur.advance();
       }
     }
@@ -1217,19 +1221,12 @@ class Parser {
 
   private parseNotCond(): Cond {
     if (this.cur.eat("NOT")) {
-      // NOT (cond) — parenthesised condition, parse the full condition inside
-      if (this.cur.peekKind() === "LPAREN") {
-        this.cur.advance(); // consume (
-        const inner = this.parseCond();
-        this.cur.eatKind("RPAREN");
-        return { kind: "Not", inner };
-      }
       // NOT NOT ... — recurse to handle double (or deeper) negation
       if (this.cur.isWord("NOT")) {
         const inner = this.parseNotCond();
         return { kind: "Not", inner };
       }
-      // NOT relop — handled as negation of a comparison
+      // Delegate to parsePrimCond so both NOT (cond) and NOT (expr) op expr work
       const inner = this.parsePrimCond();
       return { kind: "Not", inner };
     }
@@ -1266,7 +1263,11 @@ class Parser {
         // but be safe.
       }
 
-      if (inner !== undefined && this.cur.eatKind("RPAREN")) {
+      if (
+        inner !== undefined &&
+        this.diagnostics.length === diagsBefore &&
+        this.cur.eatKind("RPAREN")
+      ) {
         // If the next token is a relational operator, this was arithmetic
         // grouping as the LHS of a comparison — restore and re-parse.
         if (this.isRelOp()) {
@@ -1275,7 +1276,6 @@ class Parser {
           return this.parseCmpCond();
         }
         // Not followed by a relop — this is a grouped condition.
-        this.diagnostics.splice(diagsBefore);
         return inner;
       }
 

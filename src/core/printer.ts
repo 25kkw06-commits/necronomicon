@@ -138,9 +138,11 @@ function printCond(cond: Cond, parens = false): string {
       return `${printExpr(cond.left)} ${cond.op} ${printExpr(cond.right)}`;
 
     case "And": {
-      // Wrap child only if it has LOWER precedence than And (i.e. Or).
-      const wrapChild = (c: Cond) => condPrec(c) < condPrec(cond) ? `(${printCond(c)})` : printCond(c);
-      const inner = `${wrapChild(cond.left)} AND ${wrapChild(cond.right)}`;
+      // Wrap left child if lower precedence (Or); wrap right child if lower or equal (Or / And)
+      // so right-nested And trees preserve structure on round-trip.
+      const wrapLeft  = (c: Cond) => condPrec(c) < condPrec(cond) ? `(${printCond(c)})` : printCond(c);
+      const wrapRight = (c: Cond) => condPrec(c) <= condPrec(cond) ? `(${printCond(c)})` : printCond(c);
+      const inner = `${wrapLeft(cond.left)} AND ${wrapRight(cond.right)}`;
       return parens ? `(${inner})` : inner;
     }
 
@@ -254,12 +256,12 @@ function printStmt(stmt: Stmt, indLevel: number): string {
 
     case "Perform": {
       const lines: string[] = [];
-      const target = stmt.target ?? "";
+      const targetPart = stmt.target ? ` ${stmt.target}` : "";
 
       if (stmt.varying) {
         const v = stmt.varying;
-        const header = `${ind}PERFORM ${target} VARYING ${v.name} FROM ${printExpr(v.from)} BY ${printExpr(v.by)} UNTIL ${printCond(stmt.until ?? { kind: "Cmp", op: "=", left: { kind: "Num", value: 0 }, right: { kind: "Num", value: 0 } })}`;
-        if (stmt.body && stmt.body.length > 0) {
+        const header = `${ind}PERFORM${targetPart} VARYING ${v.name} FROM ${printExpr(v.from)} BY ${printExpr(v.by)} UNTIL ${printCond(stmt.until ?? { kind: "Cmp", op: "=", left: { kind: "Num", value: 0 }, right: { kind: "Num", value: 0 } })}`;
+        if (stmt.body !== undefined) {
           lines.push(header);
           for (const s of stmt.body) {
             lines.push(printStmt(s, indLevel + 1));
@@ -269,8 +271,8 @@ function printStmt(stmt: Stmt, indLevel: number): string {
           lines.push(`${header}.`);
         }
       } else if (stmt.until) {
-        const header = `${ind}PERFORM ${target} UNTIL ${printCond(stmt.until)}`;
-        if (stmt.body && stmt.body.length > 0) {
+        const header = `${ind}PERFORM${targetPart} UNTIL ${printCond(stmt.until)}`;
+        if (stmt.body !== undefined) {
           lines.push(header);
           for (const s of stmt.body) {
             lines.push(printStmt(s, indLevel + 1));
@@ -280,15 +282,24 @@ function printStmt(stmt: Stmt, indLevel: number): string {
           lines.push(`${header}.`);
         }
       } else if (stmt.times) {
-        lines.push(`${ind}PERFORM ${target} ${printExpr(stmt.times)} TIMES.`);
-      } else if (stmt.body && stmt.body.length > 0) {
+        const header = `${ind}PERFORM${targetPart} ${printExpr(stmt.times)} TIMES`;
+        if (stmt.body !== undefined) {
+          lines.push(header);
+          for (const s of stmt.body) {
+            lines.push(printStmt(s, indLevel + 1));
+          }
+          lines.push(`${ind}END-PERFORM.`);
+        } else {
+          lines.push(`${header}.`);
+        }
+      } else if (stmt.body !== undefined) {
         lines.push(`${ind}PERFORM`);
         for (const s of stmt.body) {
           lines.push(printStmt(s, indLevel + 1));
         }
         lines.push(`${ind}END-PERFORM.`);
       } else {
-        lines.push(`${ind}PERFORM ${target}.`);
+        lines.push(`${ind}PERFORM${targetPart}.`);
       }
 
       return lines.join("\n");
