@@ -20,9 +20,9 @@
   - [ ] 4.3 AST printer + round-trip property test (8.3).
   - _Requirements: 2.1-2.5, 8.3_
 
-- [ ] 5. Interpreter
-  - [ ] 5.1 Tree-walk, paragraph fall-through, PERFORM variants, step limit.
-  - [ ] 5.2 Property test 8.4 (COMPUTE vs evaluator).
+- [x] 5. Interpreter
+  - [x] 5.1 Tree-walk, paragraph fall-through, PERFORM variants, step limit.
+  - [x] 5.2 Property test 8.4 (COMPUTE vs evaluator).
   - _Requirements: 7.1-7.3, 8.4_
 
 - [ ] 6. Analysis
