@@ -1,0 +1,14 @@
+{
+  "enabled": true,
+  "name": "Validate COBOL samples",
+  "description": "When a sample COBOL program is added or edited, make sure it parses with zero errors and runs to STOP RUN.",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": ["src/samples/**/*"]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "A sample program changed. Parse it with src/core/parser.ts and run it with src/core/interpreter.ts (add or update a test in tests/samples.test.ts). It must produce zero diagnostics and reach STOP RUN within the step limit. Fix the sample or the core if not."
+  }
+}

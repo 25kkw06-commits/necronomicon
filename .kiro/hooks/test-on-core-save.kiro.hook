@@ -1,0 +1,14 @@
+{
+  "enabled": true,
+  "name": "Run tests when core changes",
+  "description": "Whenever a file in src/core is saved, run the unit and property tests and fix any failure before continuing.",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": ["src/core/**/*.ts"]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "A core file was edited. Run `npm test`. If any unit or fast-check property test fails, read the shrunk counterexample, fix the root cause in src/core (not the test), and rerun until green. Report the counterexample you fixed, if any."
+  }
+}
