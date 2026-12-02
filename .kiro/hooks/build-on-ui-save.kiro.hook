@@ -1,0 +1,14 @@
+{
+  "enabled": true,
+  "name": "Type-check and build when UI changes",
+  "description": "Whenever a UI file is saved, run the TypeScript check and the production build, then review the change against the ui-craft steering rules.",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": ["src/ui/**/*.tsx", "src/ui/**/*.ts", "src/ui/**/*.css"]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "A UI file changed. Run `npx tsc --noEmit` and `npm run build`; fix any error at its source. Then check the edited file against .kiro/steering/ui-craft.md: contrast, visible focus, reduced motion, phone layout at 390px, and plain copy. Report anything you changed."
+  }
+}

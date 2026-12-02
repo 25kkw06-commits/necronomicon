@@ -132,15 +132,6 @@ button:disabled {
     grid-template-columns: 1fr;
   }
 }
-@media (max-width: 520px) {
-  .tabs [role="tab"] {
-    padding: 0.5rem 0.55rem;
-    font-size: var(--step--1);
-  }
-  .editor {
-    height: 52vh;
-  }
-}
 
 .tomb,
 .grimoire {
@@ -771,5 +762,26 @@ table.data {
     animation: none !important;
     transition: none !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* Phone rules last, so they win over the base rules above. */
+@media (max-width: 520px) {
+  .shell {
+    padding-inline: 1rem;
+  }
+  .tabs {
+    gap: 0;
+    padding-inline: 0.35rem;
+  }
+  .tabs [role="tab"] {
+    padding: 0.5rem 0.5rem;
+    font-size: var(--step--1);
+  }
+  .panel {
+    padding: 1rem;
+  }
+  .editor {
+    height: 52vh;
   }
 }

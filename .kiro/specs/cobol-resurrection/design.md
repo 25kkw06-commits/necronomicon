@@ -12,7 +12,7 @@ All of `src/core` is pure and synchronous. The UI re-parses on input with a 300 
 
 ## Key types (src/core/ast.ts)
 ```ts
-type Pic = { kind: "numeric" | "alphanumeric"; length: number; scale: number; signed: boolean; raw: string };
+type Pic = { kind: "numeric" | "alphanumeric" | "alphabetic"; length: number; scale: number; signed: boolean; raw: string };
 type DataItem = { level: number; name: string; pic?: Pic; value?: string | number; occurs?: number; children: DataItem[]; line: number };
 type Expr =
   | { kind: "Num"; value: number }
@@ -32,25 +32,37 @@ type Stmt =
   | { kind: "Perform"; target?: string; times?: Expr; until?: Cond; varying?: { name: string; from: Expr; by: Expr }; body?: Stmt[]; line: number }
   | { kind: "Display"; items: Expr[]; line: number }
   | { kind: "Stop"; line: number }
+  | { kind: "GoBack"; line: number }
   | { kind: "Entombed"; text: string; line: number };
 type Program = { id: string; data: DataItem[]; paragraphs: { name: string; body: Stmt[]; line: number }[]; diagnostics: Diagnostic[] };
 ```
 
 ## Numeric semantics
-`truncateToPic(x, pic)`: drop sign if unsigned; truncate toward zero to `scale` decimals; keep the last `length - scale` integer digits (high-order truncation, as COBOL does). Use integer arithmetic on scaled values to avoid float drift.
+`truncateToPic(x, pic)`: drop sign if unsigned; truncate toward zero to `scale` decimals; keep the last `length - scale` integer digits (high-order truncation, as COBOL does). Work on the decimal string of the value (never `Math.floor(x * 10^n)`), so float drift cannot change a digit.
+
+## Receiving names and DIVIDE
+Receiving names keep their subscript as text (`WS-ARR(2)`, `WS-ARR(WS-I)`); the interpreter resolves data-name subscripts at run time.
+For DIVIDE the AST always stores `operands = [divisor, dividend]`, whichever form (BY or INTO) the source used.
 
 ## Interpreter
 Tree-walking over AST, `storage: Map<string, number | string>`, step counter, paragraph fall-through: execution starts at the first paragraph and continues to the next paragraph unless STOP RUN / GOBACK, like real COBOL.
 
 ## Transpiler output shape
 ```js
+const STOP_RUN = Symbol("STOP RUN");
 const storage = { WS_TOTAL: 0, WS_NAME: "     " };
-function MAIN_PARA() { storage.WS_TOTAL = pic(storage.WS_TOTAL + storage.WS_BONUS, "9(5)V99"); ... }
+function MAIN_PARA() { storage.WS_TOTAL = pic(storage.WS_TOTAL + storage.WS_BONUS, "9(5)V99"); ... throw STOP_RUN; }
+try { for (const paragraph of [MAIN_PARA, NEXT_PARA]) paragraph(); } catch (s) { if (s !== STOP_RUN) throw s; }
+// runtime helpers last: pic(), text(), same(), plainDigits()
 ```
-Names: `-` → `_`. A small `pic()` helper is emitted at the top.
+Names: `-` → `_`. User code comes first; helpers are hoisted function declarations at the bottom.
+The generated code must print exactly what the interpreter prints (tests/cross-engine.test.ts).
+
+## Run panel: COBOL vs naive float
+The interpreter takes `numericMode: "cobol" | "ieee754"`. The Run tab executes both and lists every field whose final value differs, showing what a naive rewrite with floating-point numbers would get wrong.
 
 ## Theme
-CSS variables: `--ink #e8dcc0` on `--void #0d0b0f`, accent `--ember #ff7a1a`, `--ecto #7dffb3`. Fonts: "IM Fell English" (headings, Google Fonts), "JetBrains Mono" (code). Candle flicker = CSS keyframes on text-shadow, disabled under reduced motion.
+A mainframe graveyard at dusk (see steering/ui-craft.md). Night `#1d1828`, bone `#ece3cf`, lantern `#f0a43a`, bruise `#a58ad0`, green-bar paper `#f4eedc`/`#dbe8cf`. Fonts: UnifrakturMaguntia (title), Spectral (prose), IBM Plex Mono (code). The only ambient motion is a candle flicker on the title, disabled under reduced motion.
 
 ## Error handling
 Parser never throws to the UI; it returns `diagnostics`. Interpreter returns `{ output, storage, error? }`.

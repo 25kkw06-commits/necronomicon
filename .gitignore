@@ -2,3 +2,4 @@ node_modules/
 dist/
 .failing.txt
 .review/
+.impeccable/
