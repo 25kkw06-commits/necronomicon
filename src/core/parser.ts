@@ -45,6 +45,14 @@ class Cursor {
     return this.peek().kind;
   }
 
+  peekKindAt(offset: number): TokenKind {
+    return this.tokens[this.pos + offset]?.kind ?? "EOF";
+  }
+
+  peekValueAt(offset: number): string {
+    return this.tokens[this.pos + offset]?.value.toUpperCase() ?? "";
+  }
+
   peekValue(): string {
     return this.peek().value;
   }
@@ -534,6 +542,15 @@ class Parser {
       case "STOP":     return this.parseStop(line);
       case "GOBACK":   return this.parseGoBack(line);
 
+      // CONTINUE and EXIT do nothing; consuming them here keeps "CONTINUE." from
+      // being mistaken for a paragraph header.
+      case "CONTINUE":
+      case "EXIT":
+        this.cur.advance();
+        this.cur.eat("PROGRAM");
+        this.cur.eatKind("PERIOD");
+        return undefined;
+
       // Explicit no-ops / structural keywords consumed elsewhere
       case "END-IF":
       case "END-EVALUATE":
@@ -628,16 +645,19 @@ class Parser {
       operands.push(this.parseSimpleExpr());
     }
 
-    this.cur.eat("TO");
-    const target = this.eatName("ADD target") ?? "?";
-
-    let giving: string | undefined;
-    if (this.cur.eat("GIVING")) {
-      giving = this.eatName("ADD GIVING") ?? "?";
+    // ADD a b GIVING c  /  ADD a TO b GIVING c: c gets the sum and nothing else changes,
+    // so it is the same as COMPUTE c = a + b (literals allowed on either side).
+    if (this.cur.eat("TO") && !this.isGivingAhead()) {
+      const target = this.eatName("ADD target") ?? "?";
+      this.cur.eatKind("PERIOD");
+      return { kind: "Arith", op: "ADD", operands, target, line };
     }
-
+    if (!this.cur.isWord("GIVING")) operands.push(this.parseSimpleExpr());
+    this.cur.eat("GIVING");
+    const giving = this.eatName("ADD GIVING") ?? "?";
     this.cur.eatKind("PERIOD");
-    return { kind: "Arith", op: "ADD", operands, target, giving, line };
+    const expr = operands.slice(1).reduce<Expr>((l, r) => ({ kind: "Bin", op: "+", left: l, right: r }), operands[0] ?? { kind: "Num", value: 0 });
+    return { kind: "Compute", target: giving, expr, line };
   }
 
   // -------------------------------------------------------------------------
@@ -661,15 +681,18 @@ class Parser {
     }
 
     this.cur.eat("FROM");
-    const target = this.eatName("SUBTRACT target") ?? "?";
-
-    let giving: string | undefined;
-    if (this.cur.eat("GIVING")) {
-      giving = this.eatName("SUBTRACT GIVING") ?? "?";
+    if (!this.isGivingAhead()) {
+      const target = this.eatName("SUBTRACT target") ?? "?";
+      this.cur.eatKind("PERIOD");
+      return { kind: "Arith", op: "SUBTRACT", operands, target, line };
     }
-
+    // SUBTRACT a b FROM x GIVING c  ==  COMPUTE c = x - a - b
+    const from = this.parseSimpleExpr();
+    this.cur.eat("GIVING");
+    const giving = this.eatName("SUBTRACT GIVING") ?? "?";
     this.cur.eatKind("PERIOD");
-    return { kind: "Arith", op: "SUBTRACT", operands, target, giving, line };
+    const expr = operands.reduce<Expr>((l, r) => ({ kind: "Bin", op: "-", left: l, right: r }), from);
+    return { kind: "Compute", target: giving, expr, line };
   }
 
   // -------------------------------------------------------------------------
@@ -691,7 +714,7 @@ class Parser {
       // The first operand goes into operands; target is rhs if no GIVING
     } else {
       // MULTIPLY A BY B — result stored in B
-      target = rhs.kind === "Ref" ? rhs.name : "?";
+      target = refTarget(rhs);
     }
 
     this.cur.eatKind("PERIOD");
@@ -719,7 +742,7 @@ class Parser {
         giving = this.eatName("DIVIDE GIVING") ?? "?";
         target = giving;
       } else {
-        target = dividend.kind === "Ref" ? dividend.name : "?";
+        target = refTarget(dividend);
       }
     } else if (this.cur.eat("BY")) {
       const divisor = this.parseSimpleExpr();
@@ -996,6 +1019,16 @@ class Parser {
     return { kind: "Entombed", text, line };
   }
 
+  /** True when the operand right after the cursor is followed by GIVING. */
+  private isGivingAhead(): boolean {
+    let offset = 1;
+    if (this.cur.peekKindAt(1) === "LPAREN") {
+      while (!["RPAREN", "PERIOD", "EOF"].includes(this.cur.peekKindAt(offset))) offset++;
+      offset++;
+    }
+    return this.cur.peekValueAt(offset) === "GIVING";
+  }
+
   /** Eat a receiving data name, keeping an optional subscript as `NAME(3)` or `NAME(WS-I)`. */
   private eatName(context: string): string | undefined {
     const tok = this.cur.eatKind("WORD");
@@ -1154,12 +1187,18 @@ class Parser {
     if (this.cur.peekKind() === "STRING") {
       return { kind: "Str", value: this.cur.advance().value };
     }
-    if (this.cur.peekKind() === "MINUS") {
-      this.cur.advance();
+    if (this.cur.peekKind() === "MINUS" || this.cur.peekKind() === "PLUS") {
+      const sign = this.cur.advance().kind === "MINUS" ? -1 : 1;
       if (this.cur.peekKind() === "NUMBER") {
         const tok = this.cur.advance();
-        return { kind: "Num", value: -parseFloat(tok.value) };
+        return { kind: "Num", value: sign * parseFloat(tok.value) };
       }
+    }
+    if (this.cur.peekKind() === "LPAREN") {
+      this.cur.advance();
+      const inner = this.parseExpr();
+      this.cur.eatKind("RPAREN");
+      return inner;
     }
     if (this.cur.peekKind() === "WORD") {
       const v = this.cur.peekValue();
@@ -1179,6 +1218,12 @@ class Parser {
         return { kind: "Ref", name, index };
       }
       return { kind: "Ref", name };
+    }
+    // Never return without consuming something, or callers looping on operands would spin forever.
+    const stray = this.cur.peek();
+    if (stray.kind !== "PERIOD" && stray.kind !== "EOF") {
+      this.cur.advance();
+      this.error(`Unexpected "${stray.value}"`, stray.line);
     }
     return { kind: "Num", value: 0 };
   }
@@ -1292,6 +1337,13 @@ class Parser {
   }
 
   private parseRelOp(): "=" | "<>" | "<" | ">" | "<=" | ">=" {
+    this.cur.eat("IS"); // IF A IS EQUAL TO B
+    // NOT followed by a symbol: NOT = / NOT < / NOT >
+    if (this.cur.isWord("NOT") && ["EQUALS", "LESS", "GREATER"].includes(this.cur.peekKindAt(1))) {
+      this.cur.advance();
+      const op = this.parseRelOp();
+      return op === "=" ? "<>" : op === "<" ? ">=" : op === ">" ? "<=" : op;
+    }
     // Symbolic operators from lexer
     if (this.cur.peekKind() === "EQUALS") { this.cur.advance(); return "="; }
     if (this.cur.peekKind() === "LESS") {
@@ -1343,7 +1395,7 @@ const STATEMENT_KEYWORDS = new Set([
   "EVALUATE", "WHEN", "END-EVALUATE",
   "PERFORM", "END-PERFORM",
   "DISPLAY", "STOP", "GOBACK",
-  "GO",
+  "GO", "CONTINUE", "EXIT",
 ]);
 
 const DATA_CLAUSE_KEYWORDS = new Set([
@@ -1360,6 +1412,15 @@ const PERFORM_CLAUSE_KEYWORDS = new Set([
 
 function isStatementKeyword(word: string): boolean {
   return STATEMENT_KEYWORDS.has(word.toUpperCase());
+}
+
+/** Receiving-field name for an operand that is also the result: keeps WS-ARR(2) / WS-ARR(WS-I). */
+function refTarget(e: Expr): string {
+  if (e.kind !== "Ref") return "?";
+  if (!e.index) return e.name;
+  if (e.index.kind === "Num") return `${e.name}(${Math.trunc(e.index.value)})`;
+  if (e.index.kind === "Ref" && !e.index.index) return `${e.name}(${e.index.name})`;
+  return e.name;
 }
 
 function isDataClauseKeyword(word: string): boolean {
@@ -1410,7 +1471,8 @@ function nestDataItems(flat: DataItem[]): DataItem[] {
  * Never throws; all errors are recorded in Program.diagnostics.
  */
 export function parse(tokens: Token[]): Program {
-  const cursor = new Cursor(tokens);
+  // In COBOL a comma or semicolon followed by a space is just a separator, like a space.
+  const cursor = new Cursor(tokens.filter((t) => t.kind !== "COMMA" && t.kind !== "SEMICOLON"));
   const parser = new Parser(cursor);
   return parser.parse();
 }

@@ -64,3 +64,39 @@ describe("callgraph terminators", () => {
     expect(buildCallGraph(p).unreachable.has("ORPHAN-PARA")).toBe(true);
   });
 });
+
+describe("callgraph PERFORM return semantics", () => {
+  const src = `       IDENTIFICATION DIVISION.
+       PROGRAM-ID. P.
+       PROCEDURE DIVISION.
+       MAIN-PARA.
+           PERFORM WORK-PARA.
+           STOP RUN.
+       WORK-PARA.
+           DISPLAY 'WORK'.
+       DEAD-PARA.
+           DISPLAY 'UNREACHABLE'.`;
+  it("a PERFORMed paragraph returns instead of falling into the next one", () => {
+    const g = buildCallGraph(parse(tokenise(src)));
+    expect([...g.unreachable]).toEqual(["DEAD-PARA"]);
+    expect([...g.edges.get("WORK-PARA")!]).toEqual([]);
+  });
+  it("payroll draws no fall-through between its PERFORMed paragraphs", () => {
+    const g = buildCallGraph(sample("payroll"));
+    expect([...g.edges.get("CALC-GROSS")!]).toEqual([]);
+    expect(g.unreachable.size).toBe(0);
+  });
+  it("paragraphs entered by falling through keep falling", () => {
+    const g = buildCallGraph(parse(tokenise(`       IDENTIFICATION DIVISION.
+       PROGRAM-ID. P.
+       PROCEDURE DIVISION.
+       A-PARA.
+           DISPLAY 'A'.
+       B-PARA.
+           DISPLAY 'B'.
+       C-PARA.
+           STOP RUN.`)));
+    expect(g.unreachable.size).toBe(0);
+    expect([...g.edges.get("B-PARA")!]).toEqual(["C-PARA"]);
+  });
+});

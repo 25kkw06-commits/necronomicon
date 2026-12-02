@@ -126,7 +126,7 @@ export function App() {
     <div className="shell">
       <header className="masthead">
         <h1>Necronomicon</h1>
-        <p>Paste COBOL nobody can read anymore. Get an explanation, a map of the code, and a version you can run.</p>
+        <p>Read, map and run legacy COBOL in your browser, with exact COBOL arithmetic and nothing sent over the network.</p>
       </header>
 
       <main className="lab">
@@ -270,7 +270,7 @@ export function App() {
                       {a.graph.unreachable.has(p.name) && <span className="tag">never reached</span>}
                       {p.name === a.graph.entry && <span className="tag entry">starts here</span>}
                     </h3>
-                    <p className="para-summary">{p.summary}</p>
+                    {p.summary && <p className="para-summary">{p.summary}</p>}
                     <StepList steps={p.steps} />
                   </section>
                 ))}

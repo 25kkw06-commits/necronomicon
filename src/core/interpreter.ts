@@ -113,7 +113,7 @@ class Interpreter {
             this.picMap.set(key, pic.raw);
             if (pic.kind === "numeric") {
               const v = typeof item.value === "number" ? item.value : 0;
-              this.storage.set(key, this.truncate(v, pic.raw));
+              this.storage.set(key, this.numericMode === "ieee754" ? v : this.truncate(v, pic.raw));
             } else {
               const v = String(typeof item.value === "string" ? item.value : "").slice(0, pic.length).padEnd(pic.length, " ");
               this.storage.set(key, v);
@@ -128,7 +128,7 @@ class Interpreter {
           this.picMap.set(key, pic.raw);
           if (pic.kind === "numeric") {
             const v = typeof item.value === "number" ? item.value : 0;
-            this.storage.set(key, this.truncate(v, pic.raw));
+            this.storage.set(key, this.numericMode === "ieee754" ? v : this.truncate(v, pic.raw));
           } else {
             const v = String(typeof item.value === "string" ? item.value : "").slice(0, pic.length).padEnd(pic.length, " ");
             this.storage.set(key, v);

@@ -98,10 +98,10 @@ describe("Sample-specific semantics", () => {
     expect(error).toBeUndefined();
     expect(storage.get("WS-TOTAL-VAL")).toBe(482.5);
     expect(storage.get("WS-LOW-COUNT")).toBe(2);
-    expect(output.some((line) => line.includes("POTIONS"))).toBe(true);
-    expect(output.some((line) => line.includes("SCROLLS"))).toBe(true);
-    expect(output.some((line) => line.includes("CANDLES"))).toBe(true);
-    expect(output.some((line) => line.includes("RELICS"))).toBe(true);
+    expect(output.some((line) => line.includes("TAPE-2400"))).toBe(true);
+    expect(output.some((line) => line.includes("RIBN-1403"))).toBe(true);
+    expect(output.some((line) => line.includes("CARD-5081"))).toBe(true);
+    expect(output.some((line) => line.includes("DISK-2314"))).toBe(true);
   });
 
   it("fizzbuzz produces 1..15 output and has an unreachable dead paragraph", () => {

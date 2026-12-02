@@ -204,16 +204,15 @@ export function explainParagraph(para: Paragraph): ParagraphExplanation {
     .map((s) => s.target!);
   const hasStop = para.body.some((s) => s.kind === "Stop" || s.kind === "GoBack");
 
+  // A one-line gist only when it adds something the numbered steps do not show at a glance.
+  const list = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
   const parts: string[] = [];
-  if (displayCount > 0) parts.push(`displays ${displayCount} value${displayCount !== 1 ? "s" : ""}`);
-  if (performTargets.length > 0) parts.push(`calls ${[...new Set(performTargets)].join(", ")}`);
-  if (hasStop) parts.push("terminates the program");
-  if (para.body.length === 0) parts.push("contains no statements");
-
-  const summary =
-    parts.length > 0
-      ? `Paragraph ${para.name}: ${parts.join("; ")}.`
-      : `Paragraph ${para.name} with ${para.body.length} statement${para.body.length !== 1 ? "s" : ""}.`;
+  const calls = [...new Set(performTargets)];
+  if (calls.length > 1) parts.push(`runs ${list(calls)} in turn`);
+  if (displayCount > 1) parts.push(`prints ${displayCount} lines`);
+  if (hasStop && parts.length > 0) parts.push("then ends the program");
+  if (para.body.length === 0) parts.push("is empty, so control passes straight through");
+  const summary = parts.length > 0 ? `This paragraph ${parts.join(", ")}.` : "";
 
   return { name: para.name, summary, statements, steps };
 }

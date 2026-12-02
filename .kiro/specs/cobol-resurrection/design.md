@@ -62,7 +62,7 @@ The generated code must print exactly what the interpreter prints (tests/cross-e
 The interpreter takes `numericMode: "cobol" | "ieee754"`. The Run tab executes both and lists every field whose final value differs, showing what a naive rewrite with floating-point numbers would get wrong.
 
 ## Theme
-A mainframe graveyard at dusk (see steering/ui-craft.md). Night `#1d1828`, bone `#ece3cf`, lantern `#f0a43a`, bruise `#a58ad0`, green-bar paper `#f4eedc`/`#dbe8cf`. Fonts: UnifrakturMaguntia (title), Spectral (prose), IBM Plex Mono (code). The only ambient motion is a candle flicker on the title, disabled under reduced motion.
+An abandoned machine room after dark (see steering/ui-craft.md). Soot `#161412`, bone `#ece3cf`, lantern `#f0a43a`, bruise `#a58ad0`, green-bar paper `#f4eedc`/`#dbe8cf`. Fonts: UnifrakturMaguntia (title), Spectral (prose), IBM Plex Mono (code). The only ambient motion is a candle flicker on the title, disabled under reduced motion.
 
 ## Error handling
 Parser never throws to the UI; it returns `diagnostics`. Interpreter returns `{ output, storage, error? }`.

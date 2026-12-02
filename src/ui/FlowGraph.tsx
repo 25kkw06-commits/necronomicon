@@ -36,8 +36,11 @@ function layout(graph: CallGraph) {
   }
   const widest = Math.max(1, ...rows.map((r) => r?.length ?? 0));
   const body = PAD * 2 + widest * W + (widest - 1) * GAP_X;
-  // Extra room on the right for loop / back edges, which curve around the stones.
-  const width = body + 72;
+  // Loop / back edges curve around the right side of the stones and need room there.
+  const hasBack = [...graph.edges].some(([from, tos]) =>
+    [...tos].some((to) => (depth.get(to) ?? maxDepth + 1) <= (depth.get(from) ?? maxDepth + 1)),
+  );
+  const width = body + (hasBack ? 72 : 0);
   const pos = new Map<string, { x: number; y: number }>();
   rows.forEach((row, r) => {
     if (!row) return;

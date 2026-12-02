@@ -4,11 +4,9 @@ function describeType(item: DataItem): string {
   const pic = item.pic;
   if (!pic) return "group";
   if (pic.kind !== "numeric") return `${pic.kind === "alphabetic" ? "letters" : "text"}, ${pic.length} chars`;
-  const intDigits = pic.length - pic.scale;
-  const parts = [`${intDigits} digit${intDigits === 1 ? "" : "s"}`];
-  if (pic.scale) parts.push(`${pic.scale} decimal${pic.scale === 1 ? "" : "s"}`);
-  parts.push(pic.signed ? "signed" : "unsigned");
-  return `number, ${parts.join(", ")}`;
+  // Show the largest value the field can hold: clearer than counting digits.
+  const max = "9".repeat(pic.length - pic.scale || 1) + (pic.scale ? "." + "9".repeat(pic.scale) : "");
+  return pic.signed ? `number from -${max} to ${max}` : `number from 0 to ${max}`;
 }
 
 function flatten(items: DataItem[], depth = 0): { item: DataItem; depth: number }[] {

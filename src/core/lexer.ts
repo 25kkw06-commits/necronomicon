@@ -75,7 +75,7 @@ function processFixedLine(raw: string): string | null {
   // Pad to at least 7 characters so the indicator column always exists.
   const line = raw.padEnd(7, " ");
   const indicator = line[6]; // column 7, 0-indexed as 6
-  if (indicator === "*" || indicator === "/") return null; // comment
+  if (indicator === "*" || indicator === "/" || indicator === "D" || indicator === "d") return null; // D: debugging line, off unless compiled WITH DEBUGGING MODE // comment
   // Continuation (`-`) is treated as a space separator — just include the text.
   // Columns 8-72 are indices 7-71.
   const text = line.slice(7, 72);

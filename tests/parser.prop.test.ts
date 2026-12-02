@@ -443,8 +443,13 @@ describe("Round-trip specific statement kinds", () => {
       stmt: { kind: "Move", from: { kind: "Num", value: 42 }, to: ["WS-X"], line: 0 },
     },
     {
-      label: "ADD with GIVING",
-      stmt: { kind: "Arith", op: "ADD", operands: [{ kind: "Num", value: 5 }], target: "WS-X", giving: "WS-Y", line: 0 },
+      // The parser normalises ADD ... GIVING to COMPUTE, so that is its canonical AST.
+      label: "ADD with GIVING (normalised to COMPUTE)",
+      stmt: {
+        kind: "Compute", target: "WS-Y",
+        expr: { kind: "Bin", op: "+", left: { kind: "Num", value: 5 }, right: { kind: "Ref", name: "WS-X" } },
+        line: 0,
+      },
     },
     {
       label: "SUBTRACT",

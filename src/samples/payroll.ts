@@ -14,7 +14,7 @@ export const PAYROLL_SOURCE = [
   "       PROGRAM-ID. PAYROLL.",
   "       DATA DIVISION.",
   "       WORKING-STORAGE SECTION.",
-  "       01 WS-EMP-NAME    PIC X(12) VALUE 'ADA LOVELACE'.",
+  "       01 WS-EMP-NAME    PIC X(12) VALUE 'KOWALSKI M. '.",
   "       01 WS-HOURS       PIC 9(3)V9 VALUE 41.5.",
   "       01 WS-RATE        PIC 9(3)V99 VALUE 40.25.",
   "       01 WS-GROSS       PIC 9(5)V99 VALUE 0.",

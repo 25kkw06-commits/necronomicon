@@ -14,3 +14,25 @@ describe("detectFormat", () => {
     expect(detectFormat("       " + "X".repeat(90))).toBe("free");
   });
 });
+
+describe("fixed-format details", () => {
+  const src = [
+    "000100 IDENTIFICATION DIVISION.",
+    "000200 PROGRAM-ID. F.",
+    "000300",
+    "000400 PROCEDURE DIVISION.",
+    "000500 MAIN-PARA.",
+    "000600D    DISPLAY 'DEBUG TRACE'.",
+    "000700     DISPLAY 'A*>B'.",
+    "000800     STOP RUN.",
+  ].join("\n");
+  it("keeps fixed format despite *> in a string and a bare sequence line", () => {
+    expect(detectFormat(src)).toBe("fixed");
+  });
+  it("skips column-7 D debugging lines and keeps *> inside strings", async () => {
+    const { tokenise } = await import("../src/core/lexer");
+    const { parse } = await import("../src/core/parser");
+    const { interpret } = await import("../src/core/interpreter");
+    expect(interpret(parse(tokenise(src))).output).toEqual(["A*>B"]);
+  });
+});

@@ -97,54 +97,40 @@ function collectPerformTargets(stmts: Stmt[]): Set<string> {
  * Build the call graph for a parsed COBOL program.
  */
 export function buildCallGraph(program: Program): CallGraph {
-  const nodes = program.paragraphs.map((p) => p.name);
+  const paras = program.paragraphs;
+  const nodes = paras.map((p) => p.name);
+  const known = new Set(nodes);
+  const index = new Map(nodes.map((n, i) => [n, i]));
+  const performs = paras.map((p) => [...collectPerformTargets(p.body)].filter((t) => known.has(t)));
+  const fallsThrough = paras.map((p, i) => i + 1 < paras.length && !endsWithTerminator(p.body));
+
+  // A paragraph entered by PERFORM returns to its caller when it ends; only a paragraph
+  // entered by falling through (or the entry) continues into the next one. So reachability
+  // walks (paragraph, how it was entered) pairs.
+  const seen = new Set<string>();
+  const fellInto = new Set<number>();
+  const queue: [number, "fall" | "call"][] = paras.length ? [[0, "fall"]] : [];
+  while (queue.length) {
+    const [i, mode] = queue.shift()!;
+    const key = i + mode;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (mode === "fall") fellInto.add(i);
+    for (const t of performs[i]!) queue.push([index.get(t)!, "call"]);
+    if (mode === "fall" && fallsThrough[i]) queue.push([i + 1, "fall"]);
+  }
+  const reached = new Set([...seen].map((k) => parseInt(k, 10)));
+
+  // Draw a fall-through edge only where control can really fall through: from a paragraph
+  // that is itself entered by falling through, or from dead code (to show its structure).
   const edges = new Map<string, Set<string>>();
+  paras.forEach((p, i) => {
+    const adj = new Set(performs[i]);
+    if (fallsThrough[i] && (fellInto.has(i) || !reached.has(i))) adj.add(paras[i + 1]!.name);
+    edges.set(p.name, adj);
+  });
 
-  // Initialise adjacency sets for every paragraph
-  for (const name of nodes) {
-    edges.set(name, new Set<string>());
-  }
-
-  // Known paragraph names for validation
-  const paraSet = new Set(nodes);
-
-  for (let i = 0; i < program.paragraphs.length; i++) {
-    const para = program.paragraphs[i]!;
-    const adj = edges.get(para.name)!;
-
-    // PERFORM edges (all nested)
-    const targets = collectPerformTargets(para.body);
-    for (const t of targets) {
-      if (paraSet.has(t)) {
-        adj.add(t);
-      }
-    }
-
-    // Fall-through edge to the next paragraph (unless explicit terminator)
-    if (i + 1 < program.paragraphs.length && !endsWithTerminator(para.body)) {
-      adj.add(program.paragraphs[i + 1]!.name);
-    }
-  }
-
-  const entry = nodes.length > 0 ? nodes[0]! : null;
-
-  // BFS from entry to find reachable nodes
-  const reachable = new Set<string>();
-  if (entry !== null) {
-    const queue: string[] = [entry];
-    reachable.add(entry);
-    while (queue.length > 0) {
-      const current = queue.shift()!;
-      for (const neighbour of edges.get(current) ?? []) {
-        if (!reachable.has(neighbour)) {
-          reachable.add(neighbour);
-          queue.push(neighbour);
-        }
-      }
-    }
-  }
-
-  const unreachable = new Set<string>(nodes.filter((n) => !reachable.has(n)));
-
+  const entry = nodes[0] ?? null;
+  const unreachable = new Set(nodes.filter((_, i) => !reached.has(i)));
   return { nodes, edges, entry, unreachable };
 }

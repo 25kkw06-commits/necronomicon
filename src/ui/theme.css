@@ -1,13 +1,13 @@
-/* Necronomicon — a mainframe graveyard at dusk.
-   Night plum and grave stone for the room; bone for type; lantern amber for the living path;
-   bruise violet for the dead; green-bar fan-fold paper for program output. */
+/* Necronomicon: an abandoned machine room after dark.
+   Soot and cast iron for the room, bone for type, lantern amber for the live path,
+   bruise violet for dead code, green-bar fan-fold paper for program output. */
 :root {
-  --night: #1d1828;
-  --crypt: #262033;
-  --stone: #3b3350;
-  --stone-hi: #8d80b0;
+  --night: #161412;
+  --crypt: #1f1c19;
+  --stone: #3a342d;
+  --stone-hi: #8f8576;
   --bone: #ece3cf;
-  --bone-dim: #b9ae98;
+  --bone-dim: #b8ad97;
   --lantern: #f0a43a;
   --lantern-dim: #b97a25;
   --bruise: #a58ad0;
@@ -47,10 +47,6 @@ body {
 }
 
 body {
-  background:
-    radial-gradient(1200px 500px at 15% -10%, #2c2440 0%, transparent 60%),
-    radial-gradient(900px 400px at 110% 0%, #2a2034 0%, transparent 55%),
-    var(--night);
   min-height: 100vh;
 }
 
@@ -190,17 +186,6 @@ button:disabled {
 .card[aria-pressed="true"] {
   background-color: var(--lantern);
 }
-.card[aria-pressed="true"]::after {
-  content: "";
-  position: absolute;
-  right: 0.6rem;
-  top: 50%;
-  width: 7px;
-  height: 12px;
-  margin-top: -6px;
-  background: var(--ink);
-  border-radius: 1px;
-}
 
 .sample-note {
   margin: 0 0 0.75rem;
@@ -214,7 +199,7 @@ button:disabled {
 .editor {
   display: grid;
   grid-template-columns: auto 1fr;
-  background: #15111d;
+  background: #100e0c;
   border: 1px solid var(--stone);
   border-radius: 4px;
   height: min(62vh, 560px);
@@ -230,7 +215,7 @@ button:disabled {
 .gutter {
   overflow: hidden;
   padding: 10px 8px 10px 10px;
-  color: #a093b8;
+  color: #9c9282;
   text-align: right;
   user-select: none;
   border-right: 1px solid var(--stone);
@@ -486,14 +471,14 @@ button:disabled {
   cursor: pointer;
 }
 .stone path {
-  fill: #4a4160;
-  stroke: #9a8dbd;
+  fill: #3d3730;
+  stroke: #9a8f7e;
   stroke-width: 1.5;
   transition: fill 120ms ease;
 }
 .stone:hover path,
 .stone:focus-visible path {
-  fill: #5a4f74;
+  fill: #4b443b;
   stroke: var(--lantern);
 }
 .stone:focus-visible {
@@ -509,7 +494,7 @@ button:disabled {
   font-size: 13px;
 }
 .stone.dead path {
-  fill: #2b2539;
+  fill: #221f1b;
   stroke: var(--bruise);
   stroke-dasharray: 4 4;
 }
@@ -620,7 +605,7 @@ table.data {
 }
 .js pre {
   margin: 0;
-  background: #15111d;
+  background: #100e0c;
   border: 1px solid var(--stone);
   border-radius: 4px;
   padding: 1rem;
@@ -633,7 +618,7 @@ table.data {
 .t-kw { color: var(--lantern); }
 .t-str { color: #b7d99a; }
 .t-num { color: #f0c27a; }
-.t-com { color: #8e83a6; font-style: italic; }
+.t-com { color: #8f8576; font-style: italic; }
 
 /* ---------- run: green-bar fan-fold printout ---------- */
 .run-bar {
@@ -661,7 +646,7 @@ table.data {
 .feed {
   /* tractor-feed holes down both margins */
   background:
-    radial-gradient(circle at 50% 14px, var(--crypt) 0 5px, transparent 5.5px) 0 0 / 100% 28px repeat-y,
+    radial-gradient(circle at 50% 14px, var(--crypt) 0 3.5px, rgba(42, 35, 24, 0.25) 3.5px 4.5px, transparent 5px) 0 0 / 100% 28px repeat-y,
     var(--paper);
   border-left: 1px dashed rgba(42, 35, 24, 0.2);
   border-right: 1px dashed rgba(42, 35, 24, 0.2);
@@ -673,7 +658,6 @@ table.data {
   font-family: var(--f-mono);
   font-size: 14px;
   line-height: 28px;
-  min-height: 168px;
   /* green bars every three printed lines, like continuous-form paper */
   background: repeating-linear-gradient(
     180deg,
@@ -743,8 +727,12 @@ table.data {
 }
 .drift td.naive {
   color: var(--blood);
-  text-decoration: line-through;
-  text-decoration-color: rgba(224, 116, 92, 0.6);
+}
+.drift + p {
+  margin-top: 1.5rem;
+}
+.drift td {
+  white-space: pre;
 }
 
 /* ---------- colophon ---------- */

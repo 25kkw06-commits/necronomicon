@@ -40,6 +40,9 @@ export function RunPanel({ program, blocked }: { program: Program; blocked: bool
   const drift = [...result.storage]
     .filter(([k, v]) => naive.storage.get(k) !== v)
     .map(([k, v]) => ({ name: k, cobol: v, naive: naive.storage.get(k) }));
+  const printedDiff = Array.from({ length: Math.max(result.output.length, naive.output.length) }, (_, i) => i)
+    .filter((i) => result.output[i] !== naive.output[i])
+    .map((i) => ({ line: i + 1, cobol: result.output[i] ?? "", naive: naive.output[i] ?? "" }));
 
   return (
     <div className="run">
@@ -78,18 +81,18 @@ export function RunPanel({ program, blocked }: { program: Program; blocked: bool
       {!printing && (
         <section className="autopsy" aria-labelledby="autopsy-title">
           <h3 id="autopsy-title">What a naive port would get wrong</h3>
-          {drift.length === 0 ? (
+          {drift.length === 0 && printedDiff.length === 0 ? (
             <p>
               Running the same steps with ordinary JavaScript numbers gives identical results here. Try the Payroll or
               Compound Interest sample to see COBOL number rules change the answer.
             </p>
           ) : (
             <>
-              <p>
+              {drift.length > 0 && <p>
                 COBOL stores every number in a fixed number of digits and drops whatever does not fit, without rounding.
                 Rewrite this program with ordinary floating-point numbers and {drift.length === 1 ? "this field ends" : `these ${drift.length} fields end`} up different:
-              </p>
-              <table className="data compact drift">
+              </p>}
+              {drift.length > 0 && <table className="data compact drift">
                 <thead>
                   <tr>
                     <th scope="col">Field</th>
@@ -106,7 +109,30 @@ export function RunPanel({ program, blocked }: { program: Program; blocked: bool
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table>}
+              {printedDiff.length > 0 && (
+                <>
+                  <p>{drift.length > 0 ? "So the printout changes too:" : "With ordinary floating-point numbers the printout changes:"}</p>
+                  <table className="data compact drift">
+                    <thead>
+                      <tr>
+                        <th scope="col">Line</th>
+                        <th scope="col">COBOL prints</th>
+                        <th scope="col">Plain JavaScript</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {printedDiff.map((d) => (
+                        <tr key={d.line}>
+                          <th scope="row">{d.line}</th>
+                          <td className="mono">{d.cobol}</td>
+                          <td className="mono naive">{d.naive}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </>
+              )}
             </>
           )}
         </section>

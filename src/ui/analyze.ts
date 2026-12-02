@@ -23,10 +23,13 @@ export interface Analysis {
  * Anything else is treated as free format, so indented free-form code is never cut.
  */
 export function detectFormat(source: string): LexerFormat {
-  if (source.includes("*>")) return "free";
+  // A *> inside a string literal is text, not a free-format comment.
+  if (source.replace(/'[^'\n]*'|"[^"\n]*"/g, "").includes("*>")) return "free";
   const lines = source.split(/\r?\n/).filter((l) => l.trim() !== "");
   if (lines.length === 0) return "fixed";
-  const fixedLine = (l: string) => l.length <= 80 && /^(\d{6}| {6})[ *\/D-]/.test(l);
+  const fixedLine = (l: string) =>
+    /^\d{1,6}\s*$/.test(l) || // a sequence number on an otherwise blank line
+    (l.trimEnd().length <= 80 && /^(\d{6}| {6})[ *\/dD-]/.test(l));
   return lines.every(fixedLine) ? "fixed" : "free";
 }
 
