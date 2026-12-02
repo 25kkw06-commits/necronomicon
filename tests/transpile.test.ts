@@ -51,7 +51,7 @@ describe("toJsName", () => {
 // ---------------------------------------------------------------------------
 
 describe("Top-level transpiler output", () => {
-  it("emits the pic() helper at the top before storage", () => {
+  it("puts storage and paragraphs first and the runtime helpers last", () => {
     const js = compile(
       cobol("01 WS-TOTAL PIC 9(5)V99 VALUE 0.", "MAIN-PARA.\n  STOP RUN.")
     );
@@ -59,15 +59,16 @@ describe("Top-level transpiler output", () => {
     const storagePos = js.indexOf("const storage =");
     const paraPos = js.indexOf("function MAIN_PARA()");
     expect(picPos).toBeGreaterThan(-1);
-    expect(storagePos).toBeGreaterThan(picPos);
     expect(paraPos).toBeGreaterThan(storagePos);
+    expect(picPos).toBeGreaterThan(paraPos);
   });
 
-  it("includes program id comment and entry point invocation", () => {
+  it("includes program id comment and a fall-through runner", () => {
     const js = compile(cobol("", "MAIN-PARA.\n  STOP RUN."));
     expect(js).toContain("TEST-PROG");
     expect(js).toContain("function MAIN_PARA()");
-    expect(js).toContain("MAIN_PARA();");
+    expect(js).toContain("for (const paragraph of [MAIN_PARA]) paragraph();");
+    expect(js).toContain("if (signal !== STOP_RUN) throw signal;");
   });
 
   it("emits empty storage when DATA DIVISION is absent", () => {
@@ -134,7 +135,7 @@ describe("Storage object", () => {
 // ---------------------------------------------------------------------------
 
 describe("Statements", () => {
-  it("wraps numeric PIC assignments in pic() and leaves alphanumeric unwrapped", () => {
+  it("wraps numeric PIC assignments in pic() and text assignments in text()", () => {
     const js = compile(
       cobol(
         [
@@ -153,7 +154,7 @@ describe("Statements", () => {
     expect(js).toContain(
       'storage.WS_TOTAL = pic(storage.WS_TOTAL + storage.WS_BONUS, "9(5)V99");'
     );
-    expect(js).toContain('storage.WS_NAME = "BOB";');
+    expect(js).toContain('storage.WS_NAME = text("BOB", 5);');
   });
 
   it("transpiles MOVE to multiple targets and constant subscripts", () => {
@@ -216,13 +217,13 @@ describe("Statements", () => {
         ].join("\n")
       )
     );
-    expect(js).toContain("if (storage.WS_X > 0 && !(storage.WS_X === 10)) {");
+    expect(js).toContain("if (storage.WS_X > 0 && !(same(storage.WS_X, 10))) {");
     expect(js).toContain('console.log("IN-RANGE");');
     expect(js).toContain("} else {");
     expect(js).toContain('console.log("OUT");');
   });
 
-  it("transpiles EVALUATE subject as switch and EVALUATE TRUE as if/else if", () => {
+  it("transpiles both EVALUATE forms as if/else-if chains using COBOL comparison", () => {
     const js = compile(
       cobol(
         "01 WS-CODE PIC 9(2) VALUE 1.",
@@ -244,10 +245,8 @@ describe("Statements", () => {
         ].join("\n")
       )
     );
-    expect(js).toContain("switch (storage.WS_CODE) {");
-    expect(js).toContain("case 1: {");
-    expect(js).toContain("default: {");
-    expect(js).toContain("if (storage.WS_CODE === 1) {");
+    expect(js).toContain("if (same(storage.WS_CODE, 1)) {");
+    expect(js).toContain("if (same(storage.WS_CODE, 1)) {");
     expect(js).toContain("} else {");
   });
 
@@ -280,8 +279,8 @@ describe("Statements", () => {
     expect(js).toContain("while (!(storage.WS_I > 4))");
     expect(js).toContain('storage.WS_I = pic(storage.WS_I + 1, "9(2)");');
     expect(js).toContain('console.log(["I=", storage.WS_I].join(""));');
-    expect(js).toContain("return; // STOP RUN");
-    expect(js).toContain("return; // GOBACK");
+    expect(js).toContain("throw STOP_RUN;");
+    expect(js).toContain("throw STOP_RUN; // GOBACK");
   });
 
   it("preserves entombed statements as comments", () => {

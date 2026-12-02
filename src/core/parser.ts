@@ -590,35 +590,14 @@ class Parser {
     const from = this.parseExpr();
     this.cur.eat("TO");
     const to: string[] = [];
-    // Collect all destination names until we hit a period, EOF, or the
-    // start of the next statement.  Destinations may be subscripted:
-    // WS-ARR(2) → stored as the key string "WS-ARR(2)".
+    // Destinations run until a period, EOF, or the next statement verb.
+    // Subscripts are kept in the name: WS-ARR(2) or WS-ARR(WS-I).
     while (
       this.cur.peekKind() === "WORD" &&
       !isStatementKeyword(this.cur.peekValue())
     ) {
-      const name = this.cur.advance().value;
-      // Optional subscript: name(index) → build the key string directly
-      if (this.cur.peekKind() === "LPAREN") {
-        this.cur.advance(); // consume (
-        const indexExpr = this.parseExpr();
-        this.cur.eatKind("RPAREN");
-        // Fold constant subscript into the key string; leave variable subscripts
-        // as-is using a placeholder that the interpreter can resolve at runtime.
-        // We store the subscript as a suffix so the interpreter can match it.
-        // For now, only constant (Num) subscripts are folded; variable subscripts
-        // use the name as-is (a known limitation for MOVE with variable index).
-        if (indexExpr.kind === "Num") {
-          to.push(`${name}(${Math.trunc(indexExpr.value)})`);
-        } else {
-          // Variable subscript: not currently foldable at parse time.
-          // Emit as plain name and warn.
-          this.warn(`MOVE to subscripted destination ${name}(...) with non-constant index — subscript ignored`, line);
-          to.push(name);
-        }
-      } else {
-        to.push(name);
-      }
+      const name = this.eatName("MOVE destination");
+      if (name) to.push(name);
     }
     this.cur.eatKind("PERIOD");
     if (to.length === 0) {
@@ -725,24 +704,26 @@ class Parser {
 
   private parseDivide(line: number): Stmt {
     this.cur.advance(); // DIVIDE
-    const dividend = this.parseSimpleExpr();
-    // DIVIDE x INTO y [GIVING z] or DIVIDE x BY y GIVING z
+    const first = this.parseSimpleExpr();
+    // Canonical AST shape for both forms: operands = [divisor, dividend].
+    //   DIVIDE x INTO y [GIVING z]  -> y / x
+    //   DIVIDE x BY y GIVING z      -> x / y
     let target: string;
     let giving: string | undefined;
-    const operands = [dividend];
+    const operands = [first];
 
     if (this.cur.eat("INTO")) {
-      const divisor = this.parseSimpleExpr();
-      operands.push(divisor);
+      const dividend = this.parseSimpleExpr();
+      operands.push(dividend);
       if (this.cur.eat("GIVING")) {
         giving = this.eatName("DIVIDE GIVING") ?? "?";
         target = giving;
       } else {
-        target = divisor.kind === "Ref" ? divisor.name : "?";
+        target = dividend.kind === "Ref" ? dividend.name : "?";
       }
     } else if (this.cur.eat("BY")) {
       const divisor = this.parseSimpleExpr();
-      operands.push(divisor);
+      operands.unshift(divisor);
       this.cur.eat("GIVING");
       giving = this.eatName("DIVIDE GIVING") ?? "?";
       target = giving;
@@ -1015,12 +996,21 @@ class Parser {
     return { kind: "Entombed", text, line };
   }
 
+  /** Eat a receiving data name, keeping an optional subscript as `NAME(3)` or `NAME(WS-I)`. */
   private eatName(context: string): string | undefined {
     const tok = this.cur.eatKind("WORD");
     if (!tok) {
       this.error(`Expected identifier in ${context}`, this.cur.currentLine());
       return undefined;
     }
+    if (this.cur.peekKind() !== "LPAREN") return tok.value;
+    const line = this.cur.currentLine();
+    this.cur.advance(); // (
+    const index = this.parseExpr();
+    this.cur.eatKind("RPAREN");
+    if (index.kind === "Num") return `${tok.value}(${Math.trunc(index.value)})`;
+    if (index.kind === "Ref" && !index.index) return `${tok.value}(${index.name})`;
+    this.error(`Subscript of ${tok.value} must be a number or a single data name`, line);
     return tok.value;
   }
 

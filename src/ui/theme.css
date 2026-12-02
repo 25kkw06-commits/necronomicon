@@ -132,6 +132,15 @@ button:disabled {
     grid-template-columns: 1fr;
   }
 }
+@media (max-width: 520px) {
+  .tabs [role="tab"] {
+    padding: 0.5rem 0.55rem;
+    font-size: var(--step--1);
+  }
+  .editor {
+    height: 52vh;
+  }
+}
 
 .tomb,
 .grimoire {
@@ -358,11 +367,12 @@ button:disabled {
 }
 .diagnostics li {
   padding: 0.5rem 0.75rem;
-  border-left: 3px solid var(--bruise);
+  border: 1px solid rgba(165, 138, 208, 0.35);
+  border-radius: 4px;
   background: rgba(165, 138, 208, 0.08);
 }
 .diagnostics li.error {
-  border-left-color: var(--blood);
+  border-color: rgba(224, 116, 92, 0.5);
   background: rgba(224, 116, 92, 0.1);
 }
 .diagnostics .line {
@@ -536,6 +546,7 @@ table.data {
 .data tbody th {
   font-family: var(--f-mono);
   font-weight: 500;
+  white-space: nowrap;
 }
 .data tr.group th {
   color: var(--lantern);
@@ -658,7 +669,8 @@ table.data {
 .error-note {
   margin: 1rem 0 0;
   padding: 0.6rem 0.8rem;
-  border-left: 3px solid var(--blood);
+  border: 1px solid rgba(224, 116, 92, 0.5);
+  border-radius: 4px;
   background: rgba(224, 116, 92, 0.1);
   max-width: 66ch;
 }

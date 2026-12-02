@@ -72,7 +72,10 @@ class Interpreter {
    */
   private readonly paraMap: Map<string, Stmt[]>;
 
-  constructor(private readonly program: Program) {
+  constructor(
+    private readonly program: Program,
+    private readonly numericMode: "cobol" | "ieee754" = "cobol",
+  ) {
     this.paraOrder = program.paragraphs.map((p) => p.name);
     this.paraMap = new Map(program.paragraphs.map((p) => [p.name, p.body]));
     this.initStorage();
@@ -112,7 +115,7 @@ class Interpreter {
               const v = typeof item.value === "number" ? item.value : 0;
               this.storage.set(key, this.truncate(v, pic.raw));
             } else {
-              const v = typeof item.value === "string" ? item.value : " ".repeat(pic.length);
+              const v = String(typeof item.value === "string" ? item.value : "").slice(0, pic.length).padEnd(pic.length, " ");
               this.storage.set(key, v);
             }
           } else {
@@ -127,7 +130,7 @@ class Interpreter {
             const v = typeof item.value === "number" ? item.value : 0;
             this.storage.set(key, this.truncate(v, pic.raw));
           } else {
-            const v = typeof item.value === "string" ? item.value : " ".repeat(pic.length);
+            const v = String(typeof item.value === "string" ? item.value : "").slice(0, pic.length).padEnd(pic.length, " ");
             this.storage.set(key, v);
           }
         } else {
@@ -327,7 +330,10 @@ class Interpreter {
           matched = this.evalCond(m as Cond);
         } else {
           const matchVal = this.evalExpr(m as Expr);
-          matched = subjectVal === matchVal;
+          matched =
+            typeof subjectVal === "number" && typeof matchVal === "number"
+              ? subjectVal === matchVal
+              : strCmp(String(subjectVal), String(matchVal), "=");
         }
       }
 
@@ -485,16 +491,27 @@ class Interpreter {
    * truncateToPic.  For alphanumeric/alphabetic fields, the value is stored
    * as a string.
    */
-  private store(name: string, value: number | string): void {
+  /** `WS-ARR(WS-I)` -> `WS-ARR(2)` using the subscript's current value. */
+  private resolveKey(name: string): string {
+    const m = /^(.+)\(([^()]+)\)$/.exec(name);
+    if (!m || /^\d+$/.test(m[2]!)) return name;
+    return `${m[1]}(${Math.trunc(this.loadNum(m[2]!))})`;
+  }
+
+  private store(rawName: string, value: number | string): void {
+    const name = this.resolveKey(rawName);
     const picRaw = this.picMap.get(name);
     if (picRaw !== undefined) {
       try {
         const info = parsePic(picRaw);
         if (info.type === "numeric") {
-          const num = typeof value === "number" ? value : parseFloat(value as string) || 0;
-          this.storage.set(name, truncateToPic(num, info));
+          const num = typeof value === "number" ? value : parseFloat(value) || 0;
+          this.storage.set(name, this.numericMode === "ieee754" ? num : truncateToPic(num, info));
           return;
         }
+        // Text fields hold exactly `length` characters: cut long values, pad short ones.
+        this.storage.set(name, String(value).slice(0, info.length).padEnd(info.length, " "));
+        return;
       } catch {
         // Malformed PIC — fall through to raw store
       }
@@ -502,9 +519,9 @@ class Interpreter {
     this.storage.set(name, value);
   }
 
-  private loadNum(name: string): number {
-    const v = this.storage.get(name) ?? 0;
-    return typeof v === "number" ? v : parseFloat(v as string) || 0;
+  private loadNum(rawName: string): number {
+    const v = this.storage.get(this.resolveKey(rawName)) ?? 0;
+    return typeof v === "number" ? v : parseFloat(v) || 0;
   }
 
   private truncate(value: number, picRaw: string): number {
@@ -541,7 +558,11 @@ function numCmp(l: number, r: number, op: string): boolean {
   }
 }
 
-function strCmp(l: string, r: string, op: string): boolean {
+function strCmp(a: string, b: string, op: string): boolean {
+  // COBOL pads the shorter operand with spaces, so "AB   " = "AB" and a PIC X(10) of spaces = SPACES.
+  const n = Math.max(a.length, b.length);
+  const l = a.padEnd(n, " ");
+  const r = b.padEnd(n, " ");
   switch (op) {
     case "=":  return l === r;
     case "<>": return l !== r;
@@ -563,7 +584,13 @@ function strCmp(l: string, r: string, op: string): boolean {
  * @param program  The parsed Program from `parse()`.
  * @returns        DISPLAY output lines, final storage map, and optional error.
  */
-export function interpret(program: Program): InterpreterResult {
-  const interp = new Interpreter(program);
+/**
+ * "cobol" applies PIC truncation on every numeric store (the real behaviour).
+ * "ieee754" skips it, to show what a naive float port of the same program would print.
+ */
+export type NumericMode = "cobol" | "ieee754";
+
+export function interpret(program: Program, options: { numericMode?: NumericMode } = {}): InterpreterResult {
+  const interp = new Interpreter(program, options.numericMode ?? "cobol");
   return interp.run();
 }

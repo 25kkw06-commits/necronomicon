@@ -54,28 +54,46 @@ function indent(level: number): string {
  * drops sign for unsigned PICs, chops decimal digits to scale, and keeps
  * the rightmost `length - scale` integer digits.
  */
-const PIC_HELPER = [
+const RUNTIME = [
+  "// ---- COBOL runtime rules (helpers are hoisted, so they can live down here) ----",
+  "",
+  "// Numeric store: chop (never round) to the PIC's decimals, keep only its low-order digits.",
   "function pic(value, format) {",
   '  const raw = String(format).trim().toUpperCase();',
   '  const signed = raw.startsWith("S");',
-  "  const body = signed ? raw.slice(1) : raw;",
-  '  const [intSpec = "", decSpec = ""] = body.split("V");',
-  "  const count9 = (s) => {",
-  "    let n = 0;",
-  "    for (const m of s.matchAll(/9(?:\\((\\d+)\\))?/g)) {",
-  "      n += m[1] ? Number(m[1]) : 1;",
-  "    }",
-  "    return n;",
-  "  };",
+  '  const [intSpec = "", decSpec = ""] = (signed ? raw.slice(1) : raw).split("V");',
+  "  const count9 = (s) => [...s.matchAll(/9(?:\\((\\d+)\\))?/g)].reduce((n, m) => n + (m[1] ? Number(m[1]) : 1), 0);",
   "  const intDigits = count9(intSpec);",
   "  const scale = count9(decSpec);",
   "  const num = Number(value) || 0;",
-  "  const neg = signed && num < 0;",
-  '  const [intStr, decStr = ""] = String(Math.abs(num)).split(".");',
-  "  const tInt = intStr.length > intDigits ? intStr.slice(-intDigits) : intStr;",
-  '  const tDec = decStr.slice(0, scale).padEnd(scale, "0");',
-  '  const res = scale > 0 ? Number(`${tInt || "0"}.${tDec}`) : parseInt(tInt || "0", 10);',
-  "  return neg ? -res : res;",
+  '  const [intStr, decStr = ""] = plainDigits(Math.abs(num)).split(".");',
+  "  const keptInt = intStr.slice(-intDigits) || \"0\";",
+  '  const keptDec = decStr.slice(0, scale).padEnd(scale, "0");',
+  "  const result = Number(scale > 0 ? `${keptInt}.${keptDec}` : keptInt);",
+  "  return signed && num < 0 ? -result : result;",
+  "}",
+  "",
+  "// Text store: a PIC X(n) field holds exactly n characters.",
+  "function text(value, length) {",
+  '  return String(value).slice(0, length).padEnd(length, " ");',
+  "}",
+  "",
+  "// COBOL compares text after padding the shorter side with spaces.",
+  "function same(a, b) {",
+  '  return typeof a === "number" && typeof b === "number" ? a === b : String(a).trimEnd() === String(b).trimEnd();',
+  "}",
+  "",
+  "// 1e-7 -> \"0.0000001\", so digit chopping never sees exponent notation.",
+  "function plainDigits(n) {",
+  "  const s = String(n);",
+  "  if (!/e/i.test(s)) return s;",
+  "  const [mantissa, exp] = s.split(/e/i);",
+  '  const [i, d = ""] = mantissa.split(".");',
+  "  const digits = i + d;",
+  "  const point = i.length + Number(exp);",
+  '  if (point <= 0) return "0." + "0".repeat(-point) + digits;',
+  '  if (point >= digits.length) return digits + "0".repeat(point - digits.length);',
+  '  return digits.slice(0, point) + "." + digits.slice(point);',
   "}",
 ].join("\n");
 
@@ -95,9 +113,8 @@ function defaultLiteral(item: DataItem): string {
       const v = typeof item.value === "number" ? item.value : 0;
       return String(v);
     }
-    const v =
-      typeof item.value === "string" ? item.value : " ".repeat(pic.length);
-    return JSON.stringify(v);
+    const v = typeof item.value === "string" ? item.value : "";
+    return JSON.stringify(v.slice(0, pic.length).padEnd(pic.length, " "));
   }
   return JSON.stringify(item.value ?? 0);
 }
@@ -122,7 +139,9 @@ function collectDataItems(
     }
 
     const lit = defaultLiteral(item);
-    const jsName = toJsName(item.name);
+    // FILLER can repeat; number the copies so the storage object keeps every one.
+    const fillers = entries.filter((e) => /^FILLER(_\d+)?$/.test(e.jsName)).length;
+    const jsName = /^FILLER$/i.test(item.name) ? `FILLER_${fillers + 1}` : toJsName(item.name);
 
     if (effectiveOccurs && effectiveOccurs > 1) {
       const elems = Array.from({ length: effectiveOccurs }, () => lit).join(", ");
@@ -189,6 +208,8 @@ function mapRelOp(op: "=" | "<>" | "<" | ">" | "<=" | ">="): string {
 function emitCond(cond: Cond): string {
   switch (cond.kind) {
     case "Cmp":
+      if (cond.op === "=") return `same(${emitExpr(cond.left)}, ${emitExpr(cond.right)})`;
+      if (cond.op === "<>") return `!same(${emitExpr(cond.left)}, ${emitExpr(cond.right)})`;
       return `${emitExpr(cond.left)} ${mapRelOp(cond.op)} ${emitExpr(cond.right)}`;
     case "And": {
       const l = cond.left.kind === "Or" ? `(${emitCond(cond.left)})` : emitCond(cond.left);
@@ -221,29 +242,25 @@ function isCondNode(match: Expr | Cond | "OTHER"): match is Cond {
  * such as `WS-ARR(2)`), wrapping the RHS in `pic(..., "...")` when the target
  * has a numeric PIC clause.
  */
+/** `WS-ARR(2)` -> storage.WS_ARR[1]; `WS-ARR(WS-I)` -> storage.WS_ARR[storage.WS_I - 1]. */
+function targetRef(target: string): { base: string; js: string } {
+  const sub = /^([A-Z0-9-]+)\(([A-Z0-9-]+)\)$/i.exec(target);
+  if (!sub) return { base: target.toUpperCase(), js: `storage.${toJsName(target)}` };
+  const base = sub[1]!.toUpperCase();
+  const index = /^\d+$/.test(sub[2]!) ? String(Number(sub[2]) - 1) : `storage.${toJsName(sub[2]!)} - 1`;
+  return { base, js: `storage.${toJsName(base)}[${index}]` };
+}
+
 function emitAssign(
   target: string,
   valueJs: string,
   picMap: Map<string, Pic>
 ): string {
-  const subMatch = /^([A-Z0-9-]+)\((\d+)\)$/i.exec(target);
-  let baseName: string;
-  let lhs: string;
-
-  if (subMatch) {
-    baseName = subMatch[1]!.toUpperCase();
-    const zeroBased = parseInt(subMatch[2]!, 10) - 1;
-    lhs = `storage.${toJsName(baseName)}[${zeroBased}]`;
-  } else {
-    baseName = target.toUpperCase();
-    lhs = `storage.${toJsName(baseName)}`;
-  }
-
-  const pic = picMap.get(baseName);
-  if (pic && pic.kind === "numeric") {
-    return `${lhs} = pic(${valueJs}, ${JSON.stringify(pic.raw)});`;
-  }
-  return `${lhs} = ${valueJs};`;
+  const { base, js } = targetRef(target);
+  const pic = picMap.get(base);
+  if (pic?.kind === "numeric") return `${js} = pic(${valueJs}, ${JSON.stringify(pic.raw)});`;
+  if (pic) return `${js} = text(${valueJs}, ${pic.length});`;
+  return `${js} = ${valueJs};`;
 }
 
 // ---------------------------------------------------------------------------
@@ -274,7 +291,7 @@ function emitStmt(stmt: Stmt, level: number, ctx: EmitContext): string[] {
 
     case "Arith": {
       const dest = stmt.giving ?? stmt.target;
-      const targetJs = `storage.${toJsName(stmt.target)}`;
+      const targetJs = targetRef(stmt.target).js;
       const opsJs = stmt.operands.map(emitExpr);
       let rhs: string;
 
@@ -342,10 +359,10 @@ function emitStmt(stmt: Stmt, level: number, ctx: EmitContext): string[] {
     }
 
     case "Stop":
-      return [`${ind}return; // STOP RUN`];
+      return [`${ind}throw STOP_RUN;`];
 
     case "GoBack":
-      return [`${ind}return; // GOBACK`];
+      return [`${ind}throw STOP_RUN; // GOBACK`];
 
     case "Entombed":
       return [`${ind}// ENTOMBED (unsupported): ${stmt.text}`];
@@ -361,25 +378,9 @@ function emitEvaluate(
   const ind = indent(level);
   if (whens.length === 0) return [];
 
-  if (subject !== "TRUE") {
-    const lines: string[] = [`${ind}switch (${emitExpr(subject)}) {`];
-    for (const when of whens) {
-      if (when.match === "OTHER") {
-        lines.push(`${indent(level + 1)}default: {`);
-      } else if (isCondNode(when.match)) {
-        lines.push(`${indent(level + 1)}case (${emitCond(when.match)}): {`);
-      } else {
-        lines.push(`${indent(level + 1)}case ${emitExpr(when.match)}: {`);
-      }
-      lines.push(...emitStmts(when.body, level + 2, ctx));
-      lines.push(`${indent(level + 2)}break;`);
-      lines.push(`${indent(level + 1)}}`);
-    }
-    lines.push(`${ind}}`);
-    return lines;
-  }
-
-  // EVALUATE TRUE → if / else if / else chain
+  // Both EVALUATE forms become an if / else-if chain; subject matches use COBOL
+  // comparison (same()), which a JS switch's strict === cannot express for padded text.
+  const subjectJs = subject === "TRUE" ? null : emitExpr(subject);
   const lines: string[] = [];
   for (let i = 0; i < whens.length; i++) {
     const when = whens[i]!;
@@ -392,7 +393,9 @@ function emitEvaluate(
     } else {
       const condJs = isCondNode(when.match)
         ? emitCond(when.match)
-        : `Boolean(${emitExpr(when.match)})`;
+        : subjectJs !== null
+          ? `same(${subjectJs}, ${emitExpr(when.match)})`
+          : `Boolean(${emitExpr(when.match)})`;
       const kw = i === 0 ? "if" : "} else if";
       lines.push(`${ind}${kw} (${condJs}) {`);
     }
@@ -491,10 +494,10 @@ export function transpile(program: Program): string {
   collectDataItems(program.data, entries, picMap);
 
   const ctx: EmitContext = { picMap, loopDepth: 0 };
+  const names = program.paragraphs.map((p) => toJsName(p.name));
   const sections: string[] = [
-    `// Resurrected from COBOL program: ${program.id}`,
-    "",
-    PIC_HELPER,
+    `// ${program.id}, resurrected from COBOL. Every numeric store keeps its PIC size.`,
+    'const STOP_RUN = Symbol("STOP RUN");',
     "",
     emitStorage(entries),
   ];
@@ -504,12 +507,17 @@ export function transpile(program: Program): string {
     sections.push(emitParagraph(para, ctx));
   }
 
-  if (program.paragraphs.length > 0) {
-    const entryName = toJsName(program.paragraphs[0]!.name);
-    sections.push("");
-    sections.push(`// Entry point`);
-    sections.push(`${entryName}();`);
-  }
+  sections.push(
+    "",
+    "// Like COBOL, start at the first paragraph and fall through to the next until STOP RUN.",
+    "try {",
+    `  for (const paragraph of [${names.join(", ")}]) paragraph();`,
+    "} catch (signal) {",
+    "  if (signal !== STOP_RUN) throw signal;",
+    "}",
+    "",
+    RUNTIME,
+  );
 
   return sections.join("\n") + "\n";
 }

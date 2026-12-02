@@ -515,7 +515,7 @@ describe("PIC numeric semantics", () => {
     const { storage } = run(
       cobolWithData("01 WS-N PIC X(4) VALUE SPACES.", "STOP RUN.")
     );
-    expect(storage.get("WS-N")).toBe(" ");
+    expect(storage.get("WS-N")).toBe("    "); // PIC X(4) holds exactly 4 characters
   });
 });
 

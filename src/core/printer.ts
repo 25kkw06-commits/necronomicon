@@ -207,12 +207,13 @@ function printStmt(stmt: Stmt, indLevel: number): string {
           return `${ind}MULTIPLY ${ops} GIVING ${stmt.giving ?? stmt.target}.`;
         }
         case "DIVIDE": {
-          const [dividend, divisor] = stmt.operands;
-          if (dividend && divisor) {
+          // operands = [divisor, dividend]; INTO form preserves that order losslessly.
+          const [divisor, dividend] = stmt.operands;
+          if (divisor && dividend) {
             if (stmt.giving) {
-              return `${ind}DIVIDE ${printExpr(dividend)} BY ${printExpr(divisor)} GIVING ${stmt.giving}.`;
+              return `${ind}DIVIDE ${printExpr(divisor)} INTO ${printExpr(dividend)} GIVING ${stmt.giving}.`;
             }
-            return `${ind}DIVIDE ${printExpr(dividend)} INTO ${printExpr(divisor)}.`;
+            return `${ind}DIVIDE ${printExpr(divisor)} INTO ${printExpr(dividend)}.`;
           }
           if (stmt.giving) {
             return `${ind}DIVIDE ${ops} INTO ${stmt.target} GIVING ${stmt.giving}.`;

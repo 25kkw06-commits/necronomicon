@@ -17,11 +17,17 @@ export interface Analysis {
   crash?: string;
 }
 
-/** Fixed format keeps columns 1-6 for sequence numbers (digits or blanks). */
+/**
+ * Fixed format only when every line has a full 6-column sequence area (digits or blanks)
+ * followed by a valid column-7 indicator, and nothing runs past column 80.
+ * Anything else is treated as free format, so indented free-form code is never cut.
+ */
 export function detectFormat(source: string): LexerFormat {
-  const lines = source.split(/\r?\n/).filter((l) => l.trim() !== "");
   if (source.includes("*>")) return "free";
-  return lines.every((l) => /^[\d ]{0,6}([ *\/-]|$)/.test(l)) ? "fixed" : "free";
+  const lines = source.split(/\r?\n/).filter((l) => l.trim() !== "");
+  if (lines.length === 0) return "fixed";
+  const fixedLine = (l: string) => l.length <= 80 && /^(\d{6}| {6})[ *\/D-]/.test(l);
+  return lines.every(fixedLine) ? "fixed" : "free";
 }
 
 function collectPerforms(body: Stmt[], out: Set<string>): void {

@@ -35,7 +35,8 @@ export function App() {
   const gutterRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const debounced = useDebounced(source, 300);
+  // Typing is debounced; picking a sample or opening a file applies at once.
+  const debounced = useDebounced(source, sampleId ? 0 : 300);
   const a = useMemo(() => analyze(debounced), [debounced]);
   const errors = a.program.diagnostics.filter((d) => d.level === "error");
   const warnings = a.program.diagnostics.filter((d) => d.level === "warning");
@@ -148,7 +149,7 @@ export function App() {
 
           <div className="editor-foot">
             <span>
-              {a.format === "fixed" ? "Fixed format: columns 8–72" : "Free format"} · {lineCount} lines
+              {lineCount} lines of {a.format === "fixed" ? "fixed-format COBOL (code in columns 8 to 72)" : "free-format COBOL"}
             </span>
             <button className="link" onClick={() => fileRef.current?.click()}>
               Open a .cbl file
