@@ -5,7 +5,7 @@ Read, map and run legacy COBOL in your browser. Paste a program and Necronomicon
 Built with Kiro for **Kiroween 2026**, category **Resurrection**.
 
 - Live demo: https://necronomicon-cobol.vercel.app
-- Video: VIDEO_URL
+- Video: https://youtu.be/zvSJ7DTzq0A
 
 ![Run tab: the payroll sample printed on green-bar paper, and the fields a naive port would get wrong](docs/screenshots/run.png)
 
